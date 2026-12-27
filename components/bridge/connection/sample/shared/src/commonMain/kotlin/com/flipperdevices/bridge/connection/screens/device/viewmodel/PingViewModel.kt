@@ -22,6 +22,7 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
@@ -55,7 +56,9 @@ class PingViewModel @Inject constructor(
                         return@flatMapLatest flowOf()
                     }
                     log("Subscribe to receive bytes flow")
+                    // Benchmark packets would flood the log and distort its results
                     featureStatusSupport.featureApi.notificationFlow()
+                        .filter { it.app_data_exchange_request == null }
                 }.collect {
                     log("Receive bytes: $it ")
                 }

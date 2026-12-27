@@ -1,0 +1,142 @@
+package com.flipperdevices.bridge.connection.screens.benchmark
+
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.Button
+import androidx.compose.material.OutlinedButton
+import androidx.compose.material.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import com.flipperdevices.bridge.connection.transport.common.api.serial.FSerialLinkPriority
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
+import java.util.Locale
+
+private const val BYTES_IN_KILOBYTE = 1000.0
+private const val SHORT_RUN_SEC = 10
+private const val LONG_RUN_SEC = 60
+private val DURATIONS_SEC = persistentListOf(SHORT_RUN_SEC, LONG_RUN_SEC)
+private val SWITCH = persistentListOf(false, true)
+private val PRIORITIES = persistentListOf(null, FSerialLinkPriority.BALANCED, FSerialLinkPriority.HIGH)
+
+@Composable
+fun BenchmarkComposable(
+    state: BenchmarkState,
+    onConfigChange: (BenchConfig) -> Unit,
+    onRun: () -> Unit,
+    onRunAll: () -> Unit,
+    onStop: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val config = state.config
+    val isEnabled = !state.isRunning
+    Column(modifier = modifier.padding(8.dp)) {
+        OptionRow("Payload", BenchmarkViewModel.PAYLOAD_SIZES, config.payloadSize, isEnabled, { "$it" }) {
+            onConfigChange(config.copy(payloadSize = it))
+        }
+        OptionRow("Time", DURATIONS_SEC, config.durationSec, isEnabled, { "$it s" }) {
+            onConfigChange(config.copy(durationSec = it))
+        }
+        OptionRow("Priority", PRIORITIES, config.priority, isEnabled, { it?.name ?: "As is" }) {
+            onConfigChange(config.copy(priority = it))
+        }
+        OptionRow("Radio RX", SWITCH, config.radio, isEnabled, { if (it) "On" else "Off" }) {
+            onConfigChange(config.copy(radio = it))
+        }
+        OptionRow("Data", SWITCH, config.replay, isEnabled, { if (it) "Replay" else "Pattern" }) {
+            onConfigChange(config.copy(replay = it))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (state.isRunning) {
+                Button(onClick = onStop) { Text("Stop") }
+            } else {
+                Button(onClick = onRun) { Text("Run") }
+                Button(onClick = onRunAll) { Text("Run all payloads") }
+            }
+        }
+        Text(modifier = Modifier.padding(vertical = 8.dp), text = state.status)
+        LazyColumn(modifier = Modifier.weight(1f)) {
+            items(state.results) { BenchResultComposable(it) }
+        }
+    }
+}
+
+@Composable
+private fun <T> OptionRow(
+    title: String,
+    options: ImmutableList<T>,
+    selected: T,
+    isEnabled: Boolean,
+    toText: (T) -> String,
+    onSelect: (T) -> Unit
+) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(modifier = Modifier.weight(1f), text = title)
+        options.forEach { option ->
+            if (option == selected) {
+                Button(onClick = {}, enabled = isEnabled) { Text(toText(option)) }
+            } else {
+                OutlinedButton(onClick = { onSelect(option) }, enabled = isEnabled) {
+                    Text(toText(option))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BenchResultComposable(result: BenchResult) {
+    val config = result.config
+    val stats = result.stats
+    val link = result.link
+    val end = result.end
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp)
+            .border(1.dp, Color.Gray)
+            .padding(8.dp)
+    ) {
+        val verdict = when (result.isPassed) {
+            true -> " PASS"
+            false -> " FAIL"
+            null -> ""
+        }
+        Text("${stats.bytesPerSecond.toKiloBytes()} kB/s$verdict")
+        Text(
+            "${config.payloadSize} B, ${config.durationSec} s, radio ${if (config.radio) "on" else "off"}, " +
+                if (config.replay) "replay" else "pattern"
+        )
+        Text(
+            "MTU ${link?.mtu}, PHY ${link?.txPhy}/${link?.rxPhy}, " +
+                "priority ${link?.requestedPriority ?: "not requested"}"
+        )
+        Text(
+            "${stats.packets} packets, missing ${stats.missing}, reordered ${stats.reordered}, " +
+                "duplicated ${stats.duplicated}, corrupted ${stats.corrupted}"
+        )
+        Text("Jitter: median ${stats.jitterMedianMs} ms, p99 ${stats.jitterP99Ms} ms")
+        if (end == null) {
+            Text("No final report from Flipper")
+        } else {
+            Text(
+                "Flipper: status ${end.status}, slowest send ${end.maxSendMs} ms, max lag ${end.maxLagMs} ms, " +
+                    "radio samples ${end.radioSamples}, overruns ${end.radioOverruns}"
+            )
+        }
+    }
+}
+
+internal fun Long.toKiloBytes(): String = String.format(Locale.ROOT, "%.2f", this / BYTES_IN_KILOBYTE)

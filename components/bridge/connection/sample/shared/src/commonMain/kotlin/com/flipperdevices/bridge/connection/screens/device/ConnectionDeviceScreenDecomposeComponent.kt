@@ -57,6 +57,9 @@ class ConnectionDeviceScreenDecomposeComponent @AssistedInject constructor(
                 invalidateRpcInfo = pingViewModel::invalidateRpcInfo,
                 onOpenFM = {
                     navigation.pushNew(ConnectionRootConfig.FileManager)
+                },
+                onOpenBenchmark = {
+                    navigation.pushNew(ConnectionRootConfig.Benchmark)
                 }
             )
         }

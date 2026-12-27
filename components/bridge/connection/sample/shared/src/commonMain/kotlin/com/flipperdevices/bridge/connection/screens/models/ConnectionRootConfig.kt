@@ -14,5 +14,8 @@ sealed class ConnectionRootConfig {
     data object FileManager : ConnectionRootConfig()
 
     @Serializable
+    data object Benchmark : ConnectionRootConfig()
+
+    @Serializable
     data object Device : ConnectionRootConfig()
 }

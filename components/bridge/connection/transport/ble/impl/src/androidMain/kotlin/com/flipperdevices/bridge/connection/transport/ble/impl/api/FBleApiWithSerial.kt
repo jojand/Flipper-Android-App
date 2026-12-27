@@ -5,11 +5,13 @@ import com.flipperdevices.bridge.connection.transport.ble.impl.serial.FSerialRes
 import com.flipperdevices.bridge.connection.transport.common.api.FTransportConnectionStatusListener
 import com.flipperdevices.bridge.connection.transport.common.api.meta.TransportMetaInfoKey
 import com.flipperdevices.bridge.connection.transport.common.api.serial.FSerialDeviceApi
+import com.flipperdevices.bridge.connection.transport.common.api.serial.FSerialLinkApi
 import com.flipperdevices.bridge.connection.transport.common.api.serial.FSerialRestartApi
 import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.coroutines.CoroutineScope
 import no.nordicsemi.android.kotlin.ble.client.main.callback.ClientBleGatt
 
+@Suppress("LongParameterList")
 class FBleApiWithSerial(
     deviceScope: CoroutineScope,
     client: ClientBleGatt,
@@ -17,6 +19,8 @@ class FBleApiWithSerial(
     statusListener: FTransportConnectionStatusListener,
     serialDeviceApi: FSerialDeviceApi,
     serialRestartApi: FSerialRestartApiImpl,
+    serialLinkApi: FSerialLinkApi,
 ) : FBleApiImpl(deviceScope, client, statusListener, metaInfoGattMap),
     FSerialDeviceApi by serialDeviceApi,
-    FSerialRestartApi by serialRestartApi
+    FSerialRestartApi by serialRestartApi,
+    FSerialLinkApi by serialLinkApi

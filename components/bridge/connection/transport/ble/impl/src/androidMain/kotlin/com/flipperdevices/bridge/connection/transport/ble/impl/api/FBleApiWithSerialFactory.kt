@@ -4,6 +4,7 @@ import com.flipperdevices.bridge.connection.feature.actionnotifier.api.FlipperAc
 import com.flipperdevices.bridge.connection.transport.ble.api.FBleDeviceSerialConfig
 import com.flipperdevices.bridge.connection.transport.ble.api.GATTCharacteristicAddress
 import com.flipperdevices.bridge.connection.transport.ble.impl.serial.FSerialDeviceApiWrapper
+import com.flipperdevices.bridge.connection.transport.ble.impl.serial.FSerialLinkApiImpl
 import com.flipperdevices.bridge.connection.transport.ble.impl.serial.FSerialRestartApiImpl
 import com.flipperdevices.bridge.connection.transport.common.api.FTransportConnectionStatusListener
 import com.flipperdevices.bridge.connection.transport.common.api.meta.TransportMetaInfoKey
@@ -45,6 +46,7 @@ class FBleApiWithSerialFactory @Inject constructor(
             statusListener = statusListener,
             serialDeviceApi = serialDeviceApi,
             serialRestartApi = restartApi,
+            serialLinkApi = FSerialLinkApiImpl(client)
         )
     }
 }

@@ -20,6 +20,7 @@ fun FPingComposable(
     onSendPing: () -> Unit,
     invalidateRpcInfo: () -> Unit,
     onOpenFM: () -> Unit,
+    onOpenBenchmark: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier) {
@@ -53,6 +54,12 @@ fun FPingComposable(
             onClick = onOpenFM
         ) {
             Text(text = "File Manager")
+        }
+        Button(
+            modifier = Modifier.fillMaxWidth(),
+            onClick = onOpenBenchmark
+        ) {
+            Text(text = "BLE benchmark")
         }
     }
 }

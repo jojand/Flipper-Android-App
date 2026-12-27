@@ -5,6 +5,7 @@ import com.arkivanov.decompose.router.stack.ChildStack
 import com.arkivanov.decompose.router.stack.childStack
 import com.arkivanov.decompose.router.stack.pop
 import com.arkivanov.decompose.value.Value
+import com.flipperdevices.bridge.connection.screens.benchmark.BenchmarkDecomposeComponent
 import com.flipperdevices.bridge.connection.screens.device.ConnectionDeviceScreenDecomposeComponent
 import com.flipperdevices.bridge.connection.screens.models.ConnectionRootConfig
 import com.flipperdevices.bridge.connection.screens.nopermission.ConnectionNoPermissionDecomposeComponent
@@ -22,7 +23,8 @@ class ConnectionRootDecomposeComponent @AssistedInject constructor(
     private val permissionChecker: PermissionChecker,
     private val searchDecomposeFactory: ConnectionSearchDecomposeComponent.Factory,
     private val connectionDeviceScreenDecomposeComponentFactory: ConnectionDeviceScreenDecomposeComponent.Factory,
-    private val fileManagerDecomposeComponent: FileManagerDecomposeComponent.Factory
+    private val fileManagerDecomposeComponent: FileManagerDecomposeComponent.Factory,
+    private val benchmarkDecomposeComponentFactory: BenchmarkDecomposeComponent.Factory
 ) : CompositeDecomposeComponent<ConnectionRootConfig>(), ComponentContext by componentContext {
     override val stack: Value<ChildStack<ConnectionRootConfig, DecomposeComponent>> = childStack(
         source = navigation,
@@ -53,6 +55,8 @@ class ConnectionRootDecomposeComponent @AssistedInject constructor(
                 componentContext = componentContext,
                 navigation = navigation
             )
+
+        ConnectionRootConfig.Benchmark -> benchmarkDecomposeComponentFactory(componentContext)
 
         ConnectionRootConfig.FileManager -> fileManagerDecomposeComponent(
             componentContext = componentContext,

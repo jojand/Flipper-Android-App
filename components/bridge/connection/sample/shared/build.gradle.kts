@@ -97,6 +97,10 @@ commonDependencies {
     implementation(projects.components.core.ui.res)
 }
 
+jvmSharedTestDependencies {
+    implementation(libs.junit)
+}
+
 desktopDependencies {
     api(projects.components.bridge.connection.transport.usb.api)
     api(projects.components.bridge.connection.transport.usb.impl)

@@ -6,6 +6,7 @@ import com.flipperdevices.bridge.connection.feature.common.api.FDeviceFeatureQua
 import com.flipperdevices.bridge.connection.feature.common.api.FUnsafeDeviceFeatureApi
 import com.flipperdevices.bridge.connection.transport.common.api.FConnectedDeviceApi
 import com.flipperdevices.bridge.connection.transport.common.api.serial.FSerialDeviceApi
+import com.flipperdevices.bridge.connection.transport.common.api.serial.FSerialLinkApi
 import com.flipperdevices.core.di.AppGraph
 import dev.zacsweers.metro.ContributesIntoMap
 import kotlinx.coroutines.CoroutineScope
@@ -23,6 +24,9 @@ class FSpeedFeatureApiFactoryImpl @Inject constructor(
         connectedDevice: FConnectedDeviceApi
     ): FDeviceFeatureApi? {
         val serialApi = connectedDevice as? FSerialDeviceApi ?: return null
-        return speedFeatureInternalFactory(serialApi)
+        return speedFeatureInternalFactory(
+            serialApi = serialApi,
+            linkApi = connectedDevice as? FSerialLinkApi
+        )
     }
 }
