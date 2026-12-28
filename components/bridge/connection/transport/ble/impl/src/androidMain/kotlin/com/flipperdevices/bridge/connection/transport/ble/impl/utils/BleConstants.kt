@@ -10,4 +10,6 @@ object BleConstants {
     val FAST_CONNECT_TIME_MS = TimeUnit.MILLISECONDS.convert(FAST_CONNECT_TIME_SEC, TimeUnit.SECONDS)
     val PAIR_TIME_MS = TimeUnit.MILLISECONDS.convert(PAIR_TIME_SEC, TimeUnit.SECONDS)
     const val MAX_MTU = 512
+    const val DISCOVER_SERVICES_ATTEMPTS = 3
+    const val DISCOVER_SERVICES_RETRY_MS = 500L
 }

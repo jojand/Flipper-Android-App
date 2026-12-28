@@ -1,6 +1,7 @@
 package com.flipperdevices.bridge.connection.transport.ble.impl
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
 import com.flipperdevices.bridge.connection.transport.ble.api.BleDeviceConnectionApi
@@ -15,8 +16,11 @@ import com.flipperdevices.bridge.connection.transport.ble.impl.utils.BleConstant
 import com.flipperdevices.bridge.connection.transport.common.api.FInternalTransportConnectionStatus
 import com.flipperdevices.bridge.connection.transport.common.api.FTransportConnectionStatusListener
 import com.flipperdevices.core.log.info
+import com.flipperdevices.core.log.warn
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeout
+import no.nordicsemi.android.kotlin.ble.client.main.callback.ClientBleGatt
 
 class BleDeviceConnectionApiImpl(
     private val context: Context,
@@ -65,7 +69,7 @@ class BleDeviceConnectionApiImpl(
         info { "Bonding completed!" }
 
         device.requestMtu(BleConstants.MAX_MTU)
-        device.discoverServices()
+        discoverServices(device)
 
         val serialConfig = config.serialConfig
         return if (serialConfig == null) {
@@ -85,5 +89,21 @@ class BleDeviceConnectionApiImpl(
                 statusListener = listener
             )
         }
+    }
+
+    /**
+     * Android discovers services on its own right after connection. If Flipper sends an indication
+     * at that moment, Android aborts the discovery and then reports an empty list of services
+     * until the cache is cleared.
+     */
+    @SuppressLint("MissingPermission")
+    private suspend fun discoverServices(device: ClientBleGatt) {
+        repeat(BleConstants.DISCOVER_SERVICES_ATTEMPTS) { attempt ->
+            if (device.discoverServices().services.isNotEmpty()) return
+            warn { "Service list is empty, clear cache and retry. Attempt: $attempt" }
+            device.clearServicesCache()
+            delay(BleConstants.DISCOVER_SERVICES_RETRY_MS)
+        }
+        device.discoverServices()
     }
 }
