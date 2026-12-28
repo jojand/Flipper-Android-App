@@ -15,7 +15,7 @@ class BenchProtocolTest {
     @Test
     fun `start command matches flipper parser`() {
         assertArrayEquals(
-            "b50101039001983a00003412".hexToBytes(),
+            "b50102039001983a00003412".hexToBytes(),
             BenchProtocol.encodeStart(
                 runId = 0x1234,
                 payloadSize = 400,
@@ -52,12 +52,29 @@ class BenchProtocolTest {
                 maxSendMs = 45,
                 maxLagMs = 12,
                 radioSamples = 5000,
-                radioOverruns = 1
+                radioOverruns = 1,
+                sendFailures = 0x01020304
             ),
+            BenchProtocol.decode(
+                "b58234120000000008000000800c0000e80300002d0000000c000000881300000100000004030201".hexToBytes()
+            )
+        )
+    }
+
+    @Test
+    fun `ignore end message of version 1`() {
+        assertNull(
             BenchProtocol.decode(
                 "b58234120000000008000000800c0000e80300002d0000000c0000008813000001000000".hexToBytes()
             )
         )
+    }
+
+    @Test
+    fun `describe status`() {
+        assertEquals("OK", BenchStatus.describe(0))
+        assertEquals("BAD_CONFIG", BenchStatus.describe(3))
+        assertEquals("UNKNOWN(42)", BenchStatus.describe(42))
     }
 
     @Test

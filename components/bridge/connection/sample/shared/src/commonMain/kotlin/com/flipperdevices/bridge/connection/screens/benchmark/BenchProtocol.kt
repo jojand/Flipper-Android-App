@@ -5,7 +5,7 @@ import java.nio.ByteOrder
 import java.util.zip.CRC32
 
 private const val MAGIC = 0xB5.toByte()
-private const val VERSION: Byte = 1
+private const val VERSION: Byte = 2
 private const val CMD_START: Byte = 0x01
 private const val CMD_STOP: Byte = 0x02
 private const val MSG_DATA = 0x81.toByte()
@@ -15,7 +15,8 @@ private const val FLAG_REPLAY = 2
 private const val START_SIZE = 12
 private const val DATA_HEADER_SIZE = 16
 private const val CRC_OFFSET = 12
-private const val END_SIZE = 36
+private const val END_SIZE = 40
+private const val BAD_CONFIG_CODE = 3
 private const val UINT_MASK = 0xFFFFFFFFL
 private const val USHORT_MASK = 0xFFFF
 
@@ -39,14 +40,34 @@ sealed interface BenchMessage {
         val maxSendMs: Long,
         val maxLagMs: Long,
         val radioSamples: Long,
-        val radioOverruns: Long
+        val radioOverruns: Long,
+        val sendFailures: Long
     ) : BenchMessage
+}
+
+enum class BenchStatus(val code: Int) {
+    OK(0),
+    RADIO_ERROR(1),
+    REPLAY_ERROR(2),
+    BAD_CONFIG(BAD_CONFIG_CODE);
+
+    companion object {
+        fun describe(code: Int): String = entries.find { it.code == code }?.name ?: "UNKNOWN($code)"
+    }
 }
 
 /**
  * Wire format of the bt_bench Flipper application, see bench_protocol.h there
  */
 object BenchProtocol {
+    fun encodeStart(config: BenchConfig, runId: Int): ByteArray = encodeStart(
+        runId = runId,
+        payloadSize = config.payloadSize,
+        rate = 0,
+        radio = config.radio,
+        replay = config.replay
+    )
+
     fun encodeStart(runId: Int, payloadSize: Int, rate: Int, radio: Boolean, replay: Boolean): ByteArray {
         val flags = (if (radio) FLAG_RADIO else 0) or (if (replay) FLAG_REPLAY else 0)
         return ByteBuffer.allocate(START_SIZE).order(ByteOrder.LITTLE_ENDIAN)
@@ -86,7 +107,8 @@ object BenchProtocol {
                 maxSendMs = buffer.getUInt(),
                 maxLagMs = buffer.getUInt(),
                 radioSamples = buffer.getUInt(),
-                radioOverruns = buffer.getUInt()
+                radioOverruns = buffer.getUInt(),
+                sendFailures = buffer.getUInt()
             )
 
             else -> null

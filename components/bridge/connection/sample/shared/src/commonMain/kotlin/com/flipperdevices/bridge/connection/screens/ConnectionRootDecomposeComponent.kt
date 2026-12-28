@@ -4,6 +4,7 @@ import com.arkivanov.decompose.ComponentContext
 import com.arkivanov.decompose.router.stack.ChildStack
 import com.arkivanov.decompose.router.stack.childStack
 import com.arkivanov.decompose.router.stack.pop
+import com.arkivanov.decompose.router.stack.replaceAll
 import com.arkivanov.decompose.value.Value
 import com.flipperdevices.bridge.connection.screens.benchmark.BenchmarkDecomposeComponent
 import com.flipperdevices.bridge.connection.screens.device.ConnectionDeviceScreenDecomposeComponent
@@ -48,7 +49,11 @@ class ConnectionRootDecomposeComponent @AssistedInject constructor(
         )
 
         is ConnectionRootConfig.NoPermission ->
-            ConnectionNoPermissionDecomposeComponent(componentContext)
+            ConnectionNoPermissionDecomposeComponent(
+                componentContext = componentContext,
+                permissionChecker = permissionChecker,
+                onGranted = { navigation.replaceAll(ConnectionRootConfig.Device) }
+            )
 
         is ConnectionRootConfig.Device ->
             connectionDeviceScreenDecomposeComponentFactory(

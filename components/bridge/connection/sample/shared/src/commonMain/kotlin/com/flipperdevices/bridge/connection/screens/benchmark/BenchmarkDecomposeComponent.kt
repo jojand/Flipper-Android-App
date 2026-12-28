@@ -25,6 +25,7 @@ class BenchmarkDecomposeComponent @AssistedInject constructor(
         BenchmarkComposable(
             state = state,
             onConfigChange = benchmarkViewModel::onConfigChange,
+            onInstall = benchmarkViewModel::install,
             onRun = benchmarkViewModel::runOnce,
             onRunAll = benchmarkViewModel::runAllPayloads,
             onStop = benchmarkViewModel::stop

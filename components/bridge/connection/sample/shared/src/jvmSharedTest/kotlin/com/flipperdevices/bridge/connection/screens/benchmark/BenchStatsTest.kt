@@ -10,7 +10,7 @@ class BenchStatsTest {
         stats.onPacket(BenchMessage.Data(1, seq, tickMs, 100, isCrcValid), arrivalMs)
     }
 
-    private fun end(packets: Long) = BenchMessage.End(1, 0, packets, 0, 0, 0, 0, 0, 0)
+    private fun end(packets: Long) = BenchMessage.End(1, 0, packets, 0, 0, 0, 0, 0, 0, 0)
 
     @Test
     fun `speed is measured between first and last packet`() {

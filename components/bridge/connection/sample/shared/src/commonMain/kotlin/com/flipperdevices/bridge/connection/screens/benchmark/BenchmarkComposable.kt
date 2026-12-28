@@ -19,12 +19,14 @@ import androidx.compose.ui.unit.dp
 import com.flipperdevices.bridge.connection.transport.common.api.serial.FSerialLinkPriority
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import java.util.Locale
 
 private const val BYTES_IN_KILOBYTE = 1000.0
 private const val SHORT_RUN_SEC = 10
 private const val LONG_RUN_SEC = 60
 private val DURATIONS_SEC = persistentListOf(SHORT_RUN_SEC, LONG_RUN_SEC)
+private val LINK_TYPES = BenchLinkType.entries.toImmutableList()
 private val SWITCH = persistentListOf(false, true)
 private val PRIORITIES = persistentListOf(null, FSerialLinkPriority.BALANCED, FSerialLinkPriority.HIGH)
 
@@ -32,6 +34,7 @@ private val PRIORITIES = persistentListOf(null, FSerialLinkPriority.BALANCED, FS
 fun BenchmarkComposable(
     state: BenchmarkState,
     onConfigChange: (BenchConfig) -> Unit,
+    onInstall: () -> Unit,
     onRun: () -> Unit,
     onRunAll: () -> Unit,
     onStop: () -> Unit,
@@ -40,7 +43,11 @@ fun BenchmarkComposable(
     val config = state.config
     val isEnabled = !state.isRunning
     Column(modifier = modifier.padding(8.dp)) {
-        OptionRow("Payload", BenchmarkViewModel.PAYLOAD_SIZES, config.payloadSize, isEnabled, { "$it" }) {
+        InstallRow(state.appStatus, isEnabled, onInstall)
+        OptionRow("Link", LINK_TYPES, config.linkType, isEnabled, BenchLinkType::toText) {
+            onConfigChange(config.withLinkType(it))
+        }
+        OptionRow("Payload", config.linkType.payloadSizes, config.payloadSize, isEnabled, { "$it" }) {
             onConfigChange(config.copy(payloadSize = it))
         }
         OptionRow("Time", DURATIONS_SEC, config.durationSec, isEnabled, { "$it s" }) {
@@ -66,6 +73,26 @@ fun BenchmarkComposable(
         Text(modifier = Modifier.padding(vertical = 8.dp), text = state.status)
         LazyColumn(modifier = Modifier.weight(1f)) {
             items(state.results) { BenchResultComposable(it) }
+        }
+    }
+}
+
+@Composable
+private fun InstallRow(
+    status: BenchAppStatus,
+    isEnabled: Boolean,
+    onInstall: () -> Unit
+) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(modifier = Modifier.weight(1f), text = "bt_bench on Flipper: ${status.text}")
+        Button(
+            onClick = onInstall,
+            enabled = isEnabled && status != BenchAppStatus.UP_TO_DATE && status != BenchAppStatus.UNKNOWN
+        ) {
+            Text("Install bt_bench")
         }
     }
 }
@@ -116,7 +143,8 @@ private fun BenchResultComposable(result: BenchResult) {
         }
         Text("${stats.bytesPerSecond.toKiloBytes()} kB/s$verdict")
         Text(
-            "${config.payloadSize} B, ${config.durationSec} s, radio ${if (config.radio) "on" else "off"}, " +
+            "${config.linkType.toText()}, ${config.payloadSize} B, ${config.durationSec} s, " +
+                "radio ${if (config.radio) "on" else "off"}, " +
                 if (config.replay) "replay" else "pattern"
         )
         Text(
@@ -132,11 +160,17 @@ private fun BenchResultComposable(result: BenchResult) {
             Text("No final report from Flipper")
         } else {
             Text(
-                "Flipper: status ${end.status}, slowest send ${end.maxSendMs} ms, max lag ${end.maxLagMs} ms, " +
-                    "radio samples ${end.radioSamples}, overruns ${end.radioOverruns}"
+                "Flipper: status ${BenchStatus.describe(end.status)}, slowest send ${end.maxSendMs} ms, " +
+                    "max lag ${end.maxLagMs} ms, radio samples ${end.radioSamples}, overruns ${end.radioOverruns}, " +
+                    "send failures ${end.sendFailures}"
             )
         }
     }
+}
+
+private fun BenchLinkType.toText(): String = when (this) {
+    BenchLinkType.RPC -> "RPC"
+    BenchLinkType.NOTIFY -> "Notify"
 }
 
 internal fun Long.toKiloBytes(): String = String.format(Locale.ROOT, "%.2f", this / BYTES_IN_KILOBYTE)
