@@ -14,7 +14,7 @@ Status on 2026-12-28, measured with one Flipper and one phone:
 | Flipper app `bt_bench` (a FAP) | `~/git/bt_bench` | `notification-mode` |
 | Android sample app | `components/bridge/connection/sample` in this repository | `benchmark-experiment` |
 
-Neither branch has been pushed. Speeds marked as calculated are the estimates made before the measurements.
+Both branches are pushed to the `jojand` forks on GitHub, not to the official repository. Speeds marked as calculated are the estimates made before the measurements.
 
 ## Goal
 
