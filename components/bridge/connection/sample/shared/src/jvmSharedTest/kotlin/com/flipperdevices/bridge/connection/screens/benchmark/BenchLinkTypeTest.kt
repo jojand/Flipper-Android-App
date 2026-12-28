@@ -35,6 +35,13 @@ class BenchLinkTypeTest {
     }
 
     @Test
+    fun `live data is available only over notifications`() {
+        val live = BenchConfig(linkType = BenchLinkType.NOTIFY, source = BenchDataSource.LIVE)
+        assertEquals(BenchDataSource.PATTERN, live.withLinkType(BenchLinkType.RPC).source)
+        assertEquals(BenchDataSource.LIVE, live.withLinkType(BenchLinkType.NOTIFY).source)
+    }
+
+    @Test
     fun `only own flipper is matched when name is known`() {
         assertTrue(BenchDeviceName.isMatched("Bench R3ikw", "R3ikw"))
         assertFalse(BenchDeviceName.isMatched("Bench Other", "R3ikw"))

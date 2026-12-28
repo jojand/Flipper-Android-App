@@ -56,11 +56,12 @@ fun BenchmarkComposable(
         OptionRow("Priority", PRIORITIES, config.priority, isEnabled, { it?.name ?: "As is" }) {
             onConfigChange(config.copy(priority = it))
         }
-        OptionRow("Radio RX", SWITCH, config.radio, isEnabled, { if (it) "On" else "Off" }) {
+        val isRadioEnabled = isEnabled && config.source != BenchDataSource.LIVE
+        OptionRow("Radio RX", SWITCH, config.isRadioOn, isRadioEnabled, { if (it) "On" else "Off" }) {
             onConfigChange(config.copy(radio = it))
         }
-        OptionRow("Data", SWITCH, config.replay, isEnabled, { if (it) "Replay" else "Pattern" }) {
-            onConfigChange(config.copy(replay = it))
+        OptionRow("Data", config.linkType.sources, config.source, isEnabled, BenchDataSource::toText) {
+            onConfigChange(config.copy(source = it))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (state.isRunning) {
@@ -144,8 +145,7 @@ private fun BenchResultComposable(result: BenchResult) {
         Text("${stats.bytesPerSecond.toKiloBytes()} kB/s$verdict")
         Text(
             "${config.linkType.toText()}, ${config.payloadSize} B, ${config.durationSec} s, " +
-                "radio ${if (config.radio) "on" else "off"}, " +
-                if (config.replay) "replay" else "pattern"
+                "radio ${if (config.isRadioOn) "on" else "off"}, ${config.source.toText()}"
         )
         Text(
             "MTU ${link?.mtu}, PHY ${link?.txPhy}/${link?.rxPhy}, " +
@@ -156,16 +156,37 @@ private fun BenchResultComposable(result: BenchResult) {
                 "duplicated ${stats.duplicated}, corrupted ${stats.corrupted}"
         )
         Text("Jitter: median ${stats.jitterMedianMs} ms, p99 ${stats.jitterP99Ms} ms")
+        result.live?.let { BenchLiveComposable(it, end) }
         if (end == null) {
             Text("No final report from Flipper")
         } else {
             Text(
                 "Flipper: status ${BenchStatus.describe(end.status)}, slowest send ${end.maxSendMs} ms, " +
                     "max lag ${end.maxLagMs} ms, radio samples ${end.radioSamples}, overruns ${end.radioOverruns}, " +
-                    "send failures ${end.sendFailures}"
+                    "send failures ${end.sendFailures}, free heap ${end.freeHeap} B"
             )
         }
     }
+}
+
+@Composable
+private fun BenchLiveComposable(live: BenchLiveReport, end: BenchMessage.End?) {
+    Text(
+        "Live: ${live.samples} samples in ${live.airtimeMs} ms, average ${live.samplesPerSecond}/s, " +
+            "busiest second ${live.busiestSecond}"
+    )
+    Text(
+        "Gaps ${live.gaps} (${live.lostInGaps} samples), dropped ${end?.liveDropped ?: "unknown"}, " +
+            "buffer fill ${end?.liveMaxFill ?: "unknown"}, " +
+            "count and CRC ${if (live.isStreamIntact) "match" else "DON'T MATCH"}"
+    )
+    Text("Saved to ${live.file ?: "nowhere, see the log"}")
+}
+
+private fun BenchDataSource.toText(): String = when (this) {
+    BenchDataSource.PATTERN -> "Pattern"
+    BenchDataSource.REPLAY -> "Replay"
+    BenchDataSource.LIVE -> "Live"
 }
 
 private fun BenchLinkType.toText(): String = when (this) {

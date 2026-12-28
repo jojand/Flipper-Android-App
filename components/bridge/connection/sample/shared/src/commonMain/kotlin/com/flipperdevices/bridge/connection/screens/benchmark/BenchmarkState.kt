@@ -5,6 +5,7 @@ import com.flipperdevices.bridge.connection.transport.common.api.serial.FSerialL
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import kotlin.math.abs
 
 private const val TARGET_BYTES_PER_SECOND = 15_000L
@@ -25,10 +26,27 @@ enum class BenchLinkType {
             NOTIFY -> NOTIFY_PAYLOAD_SIZES
         }
 
+    val sources: ImmutableList<BenchDataSource>
+        get() = when (this) {
+            RPC -> RPC_SOURCES
+            NOTIFY -> NOTIFY_SOURCES
+        }
+
     companion object {
+        private val RPC_SOURCES = persistentListOf(BenchDataSource.PATTERN, BenchDataSource.REPLAY)
+        private val NOTIFY_SOURCES = BenchDataSource.entries.toImmutableList()
         private val RPC_PAYLOAD_SIZES = persistentListOf(128, 244, 400, 512)
         private val NOTIFY_PAYLOAD_SIZES = persistentListOf(128, 243)
     }
+}
+
+/**
+ * LIVE sends samples received by the radio of Flipper, so the radio is always on
+ */
+enum class BenchDataSource {
+    PATTERN,
+    REPLAY,
+    LIVE
 }
 
 /**
@@ -40,14 +58,18 @@ data class BenchConfig(
     val durationSec: Int = DEFAULT_DURATION_SEC,
     val priority: FSerialLinkPriority? = null,
     val radio: Boolean = false,
-    val replay: Boolean = false
+    val source: BenchDataSource = BenchDataSource.PATTERN
 ) {
+    val isRadioOn: Boolean
+        get() = radio || source == BenchDataSource.LIVE
+
     /**
-     * Replaces payload with the closest one which is available on the new link
+     * Replaces options which are not available on the new link with the closest ones
      */
     fun withLinkType(linkType: BenchLinkType) = copy(
         linkType = linkType,
-        payloadSize = linkType.payloadSizes.minBy { abs(it - payloadSize) }
+        payloadSize = linkType.payloadSizes.minBy { abs(it - payloadSize) },
+        source = if (source in linkType.sources) source else BenchDataSource.PATTERN
     )
 }
 
@@ -55,20 +77,30 @@ data class BenchResult(
     val config: BenchConfig,
     val link: FSerialLinkInfo?,
     val stats: BenchStatsSnapshot,
-    val end: BenchMessage.End?
+    val end: BenchMessage.End?,
+    val live: BenchLiveReport? = null
 ) {
     private val isClean = end != null &&
         end.status == BenchStatus.OK.code &&
         stats.missing == 0L &&
         stats.corrupted == 0
 
+    private val isLiveComplete = live != null && end != null &&
+        live.isStreamIntact &&
+        live.gaps == 0 &&
+        end.liveDropped == 0L &&
+        end.radioOverruns == 0L
+
     /**
      * null if this run can't be compared with the target: it is too short
-     * or its speed is defined by the capture
+     * or its speed is defined by the capture. Speed of a live run is defined by the signal,
+     * so it only has to be complete.
      */
     val isPassed: Boolean? = when {
         !isClean -> false
-        config.replay || config.durationSec < TARGET_DURATION_SEC -> null
+        config.source == BenchDataSource.LIVE && !isLiveComplete -> false
+        config.source == BenchDataSource.REPLAY || config.durationSec < TARGET_DURATION_SEC -> null
+        config.source == BenchDataSource.LIVE -> true
         else -> stats.bytesPerSecond >= TARGET_BYTES_PER_SECOND
     }
 }

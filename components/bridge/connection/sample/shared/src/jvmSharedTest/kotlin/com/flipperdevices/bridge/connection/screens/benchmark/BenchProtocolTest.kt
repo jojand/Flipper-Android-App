@@ -6,6 +6,9 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 
+private const val END_MESSAGE = "b58234120000000008000000800c0000e80300002d0000000c0000008813000001000000" +
+    "040302010b000000520300002639f4cb00000100"
+
 /**
  * Hex fixtures are produced by tests/protocol_test.c of the bt_bench Flipper application
  */
@@ -15,13 +18,13 @@ class BenchProtocolTest {
     @Test
     fun `start command matches flipper parser`() {
         assertArrayEquals(
-            "b50102039001983a00003412".hexToBytes(),
+            "b50103039001983a00003412".hexToBytes(),
             BenchProtocol.encodeStart(
                 runId = 0x1234,
                 payloadSize = 400,
                 rate = 15000,
                 radio = true,
-                replay = true
+                source = BenchDataSource.REPLAY
             )
         )
     }
@@ -53,8 +56,26 @@ class BenchProtocolTest {
                 maxLagMs = 12,
                 radioSamples = 5000,
                 radioOverruns = 1,
-                sendFailures = 0x01020304
+                sendFailures = 0x01020304,
+                liveDropped = 11,
+                liveMaxFill = 850,
+                liveCrc = 0xCBF43926,
+                freeHeap = 65536
             ),
+            BenchProtocol.decode(
+                END_MESSAGE.hexToBytes()
+            )
+        )
+    }
+
+    @Test
+    fun `ignore end message of older versions`() {
+        assertNull(
+            BenchProtocol.decode(
+                "b58234120000000008000000800c0000e80300002d0000000c0000008813000001000000".hexToBytes()
+            )
+        )
+        assertNull(
             BenchProtocol.decode(
                 "b58234120000000008000000800c0000e80300002d0000000c000000881300000100000004030201".hexToBytes()
             )
@@ -62,12 +83,13 @@ class BenchProtocolTest {
     }
 
     @Test
-    fun `ignore end message of version 1`() {
-        assertNull(
-            BenchProtocol.decode(
-                "b58234120000000008000000800c0000e80300002d0000000c0000008813000001000000".hexToBytes()
-            )
+    fun `live start command`() {
+        val config = BenchConfig(
+            linkType = BenchLinkType.NOTIFY,
+            payloadSize = 243,
+            source = BenchDataSource.LIVE
         )
+        assertArrayEquals("b5010304f300000000003412".hexToBytes(), BenchProtocol.encodeStart(config, 0x1234))
     }
 
     @Test

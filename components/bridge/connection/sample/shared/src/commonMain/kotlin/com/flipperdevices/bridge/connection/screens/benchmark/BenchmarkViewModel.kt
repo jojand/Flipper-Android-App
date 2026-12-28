@@ -26,7 +26,8 @@ private const val MAX_RUN_ID = 0xFFFF
 class BenchmarkViewModel @Inject constructor(
     private val featureProvider: FFeatureProvider,
     private val notifySession: BenchNotifySession,
-    private val appInstaller: BenchAppInstaller
+    private val appInstaller: BenchAppInstaller,
+    private val captureStorage: BenchCaptureStorage
 ) : DecomposeViewModel(), LogTagProvider {
     override val TAG = "BenchmarkViewModel"
 
@@ -111,7 +112,7 @@ class BenchmarkViewModel @Inject constructor(
 
     private suspend fun measure(transport: BenchTransport, config: BenchConfig) {
         lastRunId = lastRunId % MAX_RUN_ID + 1
-        val runner = BenchRunner(transport) { snapshot ->
+        val runner = BenchRunner(transport, captureStorage) { snapshot ->
             setStatus(
                 "Running ${config.payloadSize} B: ${snapshot.bytesPerSecond.toKiloBytes()} kB/s, " +
                     "${snapshot.packets} packets"

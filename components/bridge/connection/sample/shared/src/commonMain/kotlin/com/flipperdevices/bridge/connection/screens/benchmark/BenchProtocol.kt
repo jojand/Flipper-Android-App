@@ -5,18 +5,19 @@ import java.nio.ByteOrder
 import java.util.zip.CRC32
 
 private const val MAGIC = 0xB5.toByte()
-private const val VERSION: Byte = 2
+private const val VERSION: Byte = 3
 private const val CMD_START: Byte = 0x01
 private const val CMD_STOP: Byte = 0x02
 private const val MSG_DATA = 0x81.toByte()
 private const val MSG_END = 0x82.toByte()
 private const val FLAG_RADIO = 1
 private const val FLAG_REPLAY = 2
+private const val FLAG_LIVE = 4
 private const val START_SIZE = 12
-private const val DATA_HEADER_SIZE = 16
 private const val CRC_OFFSET = 12
-private const val END_SIZE = 40
+private const val END_SIZE = 56
 private const val BAD_CONFIG_CODE = 3
+private const val NO_MEMORY_CODE = 4
 private const val UINT_MASK = 0xFFFFFFFFL
 private const val USHORT_MASK = 0xFFFF
 
@@ -41,7 +42,11 @@ sealed interface BenchMessage {
         val maxLagMs: Long,
         val radioSamples: Long,
         val radioOverruns: Long,
-        val sendFailures: Long
+        val sendFailures: Long,
+        val liveDropped: Long = 0,
+        val liveMaxFill: Long = 0,
+        val liveCrc: Long = 0,
+        val freeHeap: Long = 0
     ) : BenchMessage
 }
 
@@ -49,7 +54,8 @@ enum class BenchStatus(val code: Int) {
     OK(0),
     RADIO_ERROR(1),
     REPLAY_ERROR(2),
-    BAD_CONFIG(BAD_CONFIG_CODE);
+    BAD_CONFIG(BAD_CONFIG_CODE),
+    NO_MEMORY(NO_MEMORY_CODE);
 
     companion object {
         fun describe(code: Int): String = entries.find { it.code == code }?.name ?: "UNKNOWN($code)"
@@ -60,16 +66,22 @@ enum class BenchStatus(val code: Int) {
  * Wire format of the bt_bench Flipper application, see bench_protocol.h there
  */
 object BenchProtocol {
+    const val DATA_HEADER_SIZE = 16
+
     fun encodeStart(config: BenchConfig, runId: Int): ByteArray = encodeStart(
         runId = runId,
         payloadSize = config.payloadSize,
         rate = 0,
         radio = config.radio,
-        replay = config.replay
+        source = config.source
     )
 
-    fun encodeStart(runId: Int, payloadSize: Int, rate: Int, radio: Boolean, replay: Boolean): ByteArray {
-        val flags = (if (radio) FLAG_RADIO else 0) or (if (replay) FLAG_REPLAY else 0)
+    fun encodeStart(runId: Int, payloadSize: Int, rate: Int, radio: Boolean, source: BenchDataSource): ByteArray {
+        val flags = (if (radio) FLAG_RADIO else 0) or when (source) {
+            BenchDataSource.PATTERN -> 0
+            BenchDataSource.REPLAY -> FLAG_REPLAY
+            BenchDataSource.LIVE -> FLAG_LIVE
+        }
         return ByteBuffer.allocate(START_SIZE).order(ByteOrder.LITTLE_ENDIAN)
             .put(MAGIC)
             .put(CMD_START)
@@ -108,7 +120,11 @@ object BenchProtocol {
                 maxLagMs = buffer.getUInt(),
                 radioSamples = buffer.getUInt(),
                 radioOverruns = buffer.getUInt(),
-                sendFailures = buffer.getUInt()
+                sendFailures = buffer.getUInt(),
+                liveDropped = buffer.getUInt(),
+                liveMaxFill = buffer.getUInt(),
+                liveCrc = buffer.getUInt(),
+                freeHeap = buffer.getUInt()
             )
 
             else -> null
