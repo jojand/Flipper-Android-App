@@ -243,6 +243,10 @@ dependencies {
     implementation(projects.components.toolstab.api)
     implementation(projects.components.toolstab.impl)
 
+    implementation(projects.components.subghzstream.api)
+    implementation(projects.components.subghzstream.impl)
+    implementation(projects.components.subghzstream.link)
+
     implementation(projects.components.widget.api)
     implementation(projects.components.widget.impl)
     implementation(projects.components.widget.screen)

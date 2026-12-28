@@ -11,6 +11,7 @@ import com.flipperdevices.metric.api.MetricApi
 import com.flipperdevices.metric.api.events.SimpleEvent
 import com.flipperdevices.toolstab.impl.composable.ComposableHub
 import com.flipperdevices.toolstab.impl.model.ToolsNavigationConfig
+import com.flipperdevices.toolstab.impl.viewmodel.ToolsExperimentalViewModel
 import com.flipperdevices.toolstab.impl.viewmodel.ToolsNotificationViewModel
 import com.flipperdevices.ui.decompose.ScreenDecomposeComponent
 import dev.zacsweers.metro.Assisted
@@ -22,6 +23,7 @@ class ToolsMainScreenDecomposeComponentImpl @AssistedInject constructor(
     @Assisted componentContext: ComponentContext,
     @Assisted private val navigation: StackNavigation<ToolsNavigationConfig>,
     private val toolsNotificationViewModelProvider: Provider<ToolsNotificationViewModel>,
+    private val experimentalViewModelProvider: Provider<ToolsExperimentalViewModel>,
     private val metricApi: MetricApi
 ) : ScreenDecomposeComponent(componentContext) {
     @Composable
@@ -32,14 +34,23 @@ class ToolsMainScreenDecomposeComponentImpl @AssistedInject constructor(
         }
         val hasNotification by nfcAttackViewModel.hasNotificationStateFlow.collectAsState()
 
+        val experimentalViewModel = viewModelWithFactory(key = null) {
+            experimentalViewModelProvider.invoke()
+        }
+        val isExperimentalEnabled by experimentalViewModel.isEnabledStateFlow.collectAsState()
+
         ComposableHub(
             hasNotification = hasNotification,
+            isSubGhzStreamVisible = isExperimentalEnabled,
             onOpenMfKey32 = {
                 navigation.pushToFront(ToolsNavigationConfig.MfKey32)
             },
             onOpenRemoteControls = {
                 metricApi.reportSimpleEvent(SimpleEvent.OPEN_INFRARED_LIBRARY)
                 navigation.pushToFront(ToolsNavigationConfig.RemoteControls)
+            },
+            onOpenSubGhzStream = {
+                navigation.pushToFront(ToolsNavigationConfig.SubGhzStream)
             }
         )
     }

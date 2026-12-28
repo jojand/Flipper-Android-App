@@ -274,6 +274,8 @@ include(
     ":components:toolstab:api",
     ":components:toolstab:impl",
 
+    ":components:subghzstream:api",
+    ":components:subghzstream:impl",
     ":components:subghzstream:link",
 
     ":components:faphub:appcard:api",

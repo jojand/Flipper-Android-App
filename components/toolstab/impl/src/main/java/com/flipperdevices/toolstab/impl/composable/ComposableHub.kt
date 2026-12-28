@@ -7,12 +7,15 @@ import com.flipperdevices.core.ui.ktx.OrangeAppBar
 import com.flipperdevices.toolstab.impl.R
 import com.flipperdevices.toolstab.impl.composable.elements.MifareClassicComposable
 import com.flipperdevices.toolstab.impl.composable.elements.RemoteControlsComposable
+import com.flipperdevices.toolstab.impl.composable.elements.SubGhzStreamComposable
 
 @Composable
 fun ComposableHub(
     hasNotification: Boolean,
+    isSubGhzStreamVisible: Boolean,
     onOpenMfKey32: () -> Unit,
     onOpenRemoteControls: () -> Unit,
+    onOpenSubGhzStream: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(modifier) {
@@ -26,5 +29,10 @@ fun ComposableHub(
         RemoteControlsComposable(
             onOpenRemoteControls = onOpenRemoteControls
         )
+        if (isSubGhzStreamVisible) {
+            SubGhzStreamComposable(
+                onOpenSubGhzStream = onOpenSubGhzStream
+            )
+        }
     }
 }

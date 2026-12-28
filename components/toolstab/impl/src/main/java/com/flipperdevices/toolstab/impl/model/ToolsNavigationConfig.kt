@@ -13,6 +13,9 @@ sealed class ToolsNavigationConfig {
 
     @Serializable
     data object RemoteControls : ToolsNavigationConfig()
+
+    @Serializable
+    data object SubGhzStream : ToolsNavigationConfig()
 }
 
 fun Deeplink.BottomBar.ToolsTab?.toConfigStack(): List<ToolsNavigationConfig> {

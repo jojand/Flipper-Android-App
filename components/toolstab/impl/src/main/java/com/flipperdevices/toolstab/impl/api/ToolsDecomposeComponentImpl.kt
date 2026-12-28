@@ -10,6 +10,7 @@ import com.flipperdevices.core.di.AppGraph
 import com.flipperdevices.deeplink.model.Deeplink
 import com.flipperdevices.nfc.mfkey32.api.MfKey32DecomposeComponent
 import com.flipperdevices.remotecontrols.api.RemoteControlsScreenDecomposeComponent
+import com.flipperdevices.subghzstream.api.SubGhzStreamDecomposeComponent
 import com.flipperdevices.toolstab.api.ToolsDecomposeComponent
 import com.flipperdevices.toolstab.impl.model.ToolsNavigationConfig
 import com.flipperdevices.toolstab.impl.model.toConfigStack
@@ -31,6 +32,7 @@ class ToolsDecomposeComponentImpl @AssistedInject constructor(
     private val hubMainFactory: ToolsMainScreenDecomposeComponentImpl.Factory,
     private val mfKey32Factory: MfKey32DecomposeComponent.Factory,
     private val remoteControlsComponentFactory: RemoteControlsScreenDecomposeComponent.Factory,
+    private val subGhzStreamFactory: SubGhzStreamDecomposeComponent.Factory,
 ) : ToolsDecomposeComponent<ToolsNavigationConfig>(),
     ComponentContext by componentContext,
     ResetTabDecomposeHandler {
@@ -60,6 +62,11 @@ class ToolsDecomposeComponentImpl @AssistedInject constructor(
             componentContext = componentContext,
             onBack = { navigation.popOr(onBack::invoke) },
             onDeeplink = onDeeplink
+        )
+
+        ToolsNavigationConfig.SubGhzStream -> subGhzStreamFactory(
+            componentContext = componentContext,
+            onBack = { navigation.popOr(onBack::invoke) }
         )
     }
 

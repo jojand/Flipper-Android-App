@@ -26,6 +26,7 @@ androidDependencies {
     implementation(projects.components.rootscreen.api)
     implementation(projects.components.info.shared)
     implementation(projects.components.remoteControls.main.api)
+    implementation(projects.components.subghzstream.api)
 
     // Compose
     implementation(libs.lifecycle.compose)

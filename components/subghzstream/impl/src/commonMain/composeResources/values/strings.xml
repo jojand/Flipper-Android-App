@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="subghzstream_title">Sub-GHz Live Stream</string>
+    <string name="subghzstream_frequency">433.92 MHz, AM650</string>
+    <string name="subghzstream_note">The stream is not encrypted: anyone nearby can read the received signals. Other Flipper features are paused until it ends.</string>
+
+    <string name="subghzstream_start">Start</string>
+    <string name="subghzstream_stop">Stop</string>
+    <string name="subghzstream_retry">Retry</string>
+
+    <string name="subghzstream_status_ready">Ready</string>
+    <string name="subghzstream_status_not_connected">Waiting for the connection to Flipper</string>
+    <string name="subghzstream_status_installing">Checking the application on Flipper…</string>
+    <string name="subghzstream_status_starting">Starting the application on Flipper…</string>
+    <string name="subghzstream_status_connecting">Connecting to the stream…</string>
+    <string name="subghzstream_status_receiving">Receiving</string>
+    <string name="subghzstream_status_no_data">Receiving, but no data for a while</string>
+    <string name="subghzstream_status_finishing">Finishing and restoring the connection…</string>
+
+    <string name="subghzstream_no_loss">No loss</string>
+    <string name="subghzstream_loss">Some data is lost</string>
+
+    <string name="subghzstream_verdict_complete">Complete: every sample has arrived</string>
+    <string name="subghzstream_verdict_incomplete">Incomplete: some data is lost</string>
+    <string name="subghzstream_verdict_mismatched">Incomplete: the samples do not match the checksum from Flipper</string>
+    <string name="subghzstream_verdict_unknown">Unknown: the connection was lost before Flipper confirmed the end</string>
+    <string name="subghzstream_verdict_failed">Flipper stopped the stream: %1$s</string>
+
+    <string name="subghzstream_duration">Duration</string>
+    <string name="subghzstream_samples">Samples</string>
+    <string name="subghzstream_rate">Rate</string>
+    <string name="subghzstream_rate_value">%1$s /s</string>
+    <string name="subghzstream_data">Data</string>
+    <string name="subghzstream_data_value">%1$s kB/s</string>
+    <string name="subghzstream_lost_on_flipper">Lost on Flipper</string>
+    <string name="subghzstream_lost_over_bluetooth">Lost over Bluetooth</string>
+    <string name="subghzstream_missing_packets">Missing packets</string>
+    <string name="subghzstream_damaged_packets">Damaged packets</string>
+    <string name="subghzstream_repeated_packets">Repeated packets</string>
+    <string name="subghzstream_overruns">Radio overruns</string>
+
+    <string name="subghzstream_error_no_permission">The application has no permission to use Bluetooth</string>
+    <string name="subghzstream_error_not_connected">Flipper is not connected</string>
+    <string name="subghzstream_error_synchronizing">Synchronization is running. Wait until it ends and try again.</string>
+    <string name="subghzstream_error_app_refused">Flipper cannot start the application. Close the open application on Flipper and try again. If it does not help, the firmware is not supported: 1.5.1 is required.</string>
+    <string name="subghzstream_error_unknown_format">Flipper sent data in an unknown format</string>
+    <string name="subghzstream_error_other">Stream failed: %1$s</string>
+</resources>
