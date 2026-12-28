@@ -5,9 +5,9 @@ Status on 2026-12-28, measured with one Flipper and one phone:
 - **Live streaming works.** Received samples arrive without loss for 60 s, with up to 2,935 samples in the busiest second.
 - **Notifications reach 17.0 kB/s** for 60 s with the radio on and pass the 15 kB/s target. RPC reaches only 8.7 kB/s.
 - **Not proven:** signals as dense as the busiest known captures (4,700–5,900 samples/s).
-- So far it is a benchmark in the sample app: no encryption, and a fixed frequency and modulation.
-- **Next:** a screen in the main app that receives and validates the stream. Designed, not built, see
-  [Main app screen](#main-app-screen-first-iteration).
+- **The main app has a screen** that receives and validates the stream. One 31 s run on the phone was complete,
+  see [Main app screen](#main-app-screen-first-iteration). Still no encryption, and a fixed frequency and modulation.
+- **Next:** the longer run and the reconnect tests of that screen.
 
 | Part | Where | Branch |
 |---|---|---|
@@ -23,7 +23,7 @@ Stream Sub-GHz RAW samples from a Flipper Zero to the Android app live, over Blu
 1. **Analysis** of the BLE path in the app and the firmware. Done.
 2. **Benchmark** of real Flipper → phone throughput. Done for one phone, see Results.
 3. **Streaming** of real samples over notifications. Works in the benchmark, see Live mode.
-4. **Screen in the main app** that receives and validates the stream. Designed, not built.
+4. **Screen in the main app** that receives and validates the stream. Built, partly tested on the phone.
 5. **Decoding** and interpretation of the signals. Not designed.
 
 ## Required throughput
@@ -222,10 +222,10 @@ because the signal defines it. Replay gets no verdict.
 cd ~/git/bt_bench
 (cd tests && gcc -Wall -Wextra -Werror -I.. protocol_test.c ../bench_protocol.c -o protocol_test && ./protocol_test)
 ufbt
-cp dist/bt_bench.fap ~/git/Flipper-Android-App/components/bridge/connection/sample/shared/src/commonMain/composeResources/files/
+cp dist/bt_bench.fap ~/git/Flipper-Android-App/components/subghzstream/link/src/commonMain/composeResources/files/
 ```
 
-Then rebuild the Android app, because it carries the FAP. **Install bt_bench** on its screen uploads it over RPC when
+Then rebuild both Android apps, because they carry the FAP. **Install bt_bench** on its screen uploads it over RPC when
 the MD5 on the Flipper differs. After a change of `BENCH_VERSION` both sides have to be updated.
 
 The FAP is built for firmware 1.5.1. `~/git/flipperzero-firmware` contains newer dev code, so use
@@ -248,6 +248,53 @@ systemctl --user stop flipper-build.scope   # stops the Gradle daemon and frees 
 
 It takes 1–2 minutes. After changes of the BLE transport add
 `:components:bridge:connection:transport:ble:impl:detekt`.
+
+#### Main app
+
+Build configuration, used since 2026-12-28:
+
+| | |
+|---|---|
+| Variant | `debug`: debuggable, no code shrinking, signed with the debug key of the laptop |
+| App ID, version | `com.flipperdevices.app`, 1.0.0 (code 2147483647, the default of local builds) |
+| Android SDK | minimum 26, target 36, compile 37 |
+| Tools | Gradle 9.7.0, Android Gradle plugin 9.2.1, Kotlin 2.4.0, JDK 25 from Android Studio (`~/android-studio/jbr`) |
+
+Build it in three steps, each with a fresh Gradle daemon. **Packaging needs higher limits:** with 1.8 GB the heap
+fills up in `mergeExtDexDebug` and the build hangs in garbage collection. Close other large programs first.
+
+| Step | Heap (`-Xmx`) | `MemoryMax` | Time |
+|---|---|---|---|
+| `compileDebugKotlin` | 1800 MB | 2700 MB | about 2 min |
+| `mergeExtDexDebug` | 2500 MB | 3400 MB | about 1 min |
+| `assembleDebug` | 2500 MB | 3400 MB | about 1 min |
+
+```sh
+cd ~/git/Flipper-Android-App && export JAVA_HOME=~/android-studio/jbr
+build() {  # heap in MB, total limit in MB, tasks
+  local heap=$1 total=$2; shift 2
+  systemd-run --user --scope --collect -q --unit=flipper-build -p MemoryMax=${total}M -p MemorySwapMax=1500M \
+    nice -n 10 timeout 1500 ./gradlew \
+    "-Dorg.gradle.jvmargs=-Xmx${heap}m -XX:MaxMetaspaceSize=700m -XX:+UseSerialGC -Dfile.encoding=UTF-8" \
+    -Pkotlin.compiler.execution.strategy=in-process --continue "$@"
+  local result=$?
+  systemctl --user stop flipper-build.scope 2>/dev/null         # a reused daemon runs out of Metaspace
+  systemctl --user reset-failed flipper-build.scope 2>/dev/null # otherwise the name can stay in use
+  return $result
+}
+A=:instances:android:app
+build 1800 2700 $A:compileDebugKotlin && build 2500 3400 $A:mergeExtDexDebug && build 2500 3400 $A:assembleDebug
+```
+
+The result is `instances/android/app/build/outputs/apk/debug/app-debug.apk`. Checks of the new modules:
+
+```sh
+S=:components:subghzstream
+build 1800 2700 $S:link:desktopTest $S:impl:desktopTest $S:api:detekt $S:link:detekt $S:impl:detekt \
+  :components:toolstab:impl:detekt
+```
+
+#### Installing the sample app
 
 Installing restarts the app, so don't do it during a run:
 
@@ -337,7 +384,15 @@ was transmitting nearby. All runs had no missing packets, gaps, dropped samples 
 
 ## Main app screen, first iteration
 
-**Status: the design is agreed, nothing is built.**
+**Status: built (steps 1–5), partly tested on the phone.**
+
+First run in the main app (2026-12-28, 433.92 MHz, noise and nearby transmitters): 31 s, 2,846 samples in 99 packets,
+nothing lost, no overruns, count and CRC32 matched, buffer fill 33 of 4,096. After Stop the normal connection returned
+in about 6 s and the app showed *Synced*.
+
+Not tested yet: 10 minutes; leaving the screen, background, Back on the Flipper and Bluetooth off and on; the hidden
+card with Experimental functions off; the sample app's Live run after the code moved (the main app run stands in for
+it, so its result screen and `.sub` saving haven't run on a phone since).
 
 ### Scope
 
