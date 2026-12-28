@@ -176,21 +176,22 @@ connection. It is a separate app (`com.flipperdevices.bridge.connection`), so it
 - `FSerialLinkApi` (`transport/common/api`) requests BALANCED or HIGH priority and reads the MTU and PHY.
   Only the BLE transport implements it; `FSpeedFeatureApi.getLinkApi()` exposes it.
 - Nothing requests a priority by default, so normal connections behave as before.
-- `screens/benchmark/` in `sample/shared`:
+- `components/subghzstream/link`, used by both apps:
+  - `BenchProtocol`, `BenchLivePacket`: the wire format and decoding of samples.
+  - `BenchGattConnection`, `BenchNotifyClient` (`androidMain`): the notification link.
+  - `BenchAppInstaller`, `BenchAppStarter`: install the bundled FAP and start it over RPC.
+- `screens/benchmark/` in `sample/shared`, only the benchmark:
   - `BenchmarkComposable`, `BenchmarkViewModel`, `BenchmarkState`: the screen, its options and the verdict.
   - `BenchRunner`: one run, the same for both links. `BenchFlipperClient`: the RPC link.
-  - `BenchNotifySession`: switches the link and always reconnects. `BenchGattConnection` (`androidMain`): the
-    notification link.
-  - `BenchProtocol`, `BenchStats`: parsing, loss and jitter.
-  - `BenchLiveCapture`, `BenchCaptureStorage`: decoding, checks and the `.sub` file.
-  - `BenchAppInstaller`: installs the bundled FAP over RPC.
+  - `BenchNotifySession`: switches the link and always reconnects.
+  - `BenchStats`: loss and jitter. `BenchLiveCapture`, `BenchCaptureStorage`: checks and the `.sub` file.
 - `PingViewModel` ignores `DataExchange` messages, so the stream doesn't flood its log.
 
 A run: request the priority → start the FAP → wait 3 s for the link to settle → Start → receive →
 Stop → wait for End → wait 0.5 s for late packets → result. With notifications the FAP starts first, and the phone
 requests the priority after connecting to its profile.
 
-Changes to code shared with the main app. It builds with them, but **hasn't been run with them**:
+Changes to code shared with the main app. The main app has run with them (connect, sync, one stream), but not every case:
 
 - `FSerialLinkApi`, described above.
 - `BleDeviceConnectionApiImpl` clears the cache and repeats service discovery when the list of services is empty.
@@ -511,11 +512,12 @@ moves out of the sample into its own module, together with its tests:
 
 1. **Done:** the main app builds on the laptop with the memory limits from [Android app](#android-app), using the task
    `:instances:android:app:assembleDebug`. It took 3 minutes with most tasks already cached; a clean build takes longer.
-2. Move the shared part into `subghzstream/link`. The sample app has to pass its tests and one Live run as before.
-3. `StreamValidator` with tests: complete stream, lost packet, gap on the Flipper, damaged and repeated packet, missing End.
-4. `StreamSession` with `FConnectionService`, tested with fakes: every exit ends with `forceReconnect()`.
-5. The screen, the card in Tools and the setting.
-6. Tests on the phone.
+2. **Done:** move the shared part into `subghzstream/link`. The sample app has to pass its tests and one Live run as before.
+3. **Done:** `StreamValidator` with tests: complete stream, lost packet, gap on the Flipper, damaged and repeated packet, missing End.
+4. **Done:** `StreamSession` with `FConnectionService`, tested with fakes: every exit ends with `forceReconnect()`.
+5. **Done:** the screen, the card in Tools and the setting.
+6. **In progress:** tests on the phone. Claude can drive the phone over USB, one step at a time, with a screenshot
+   for approval after each. Close the sample app first, because both apps compete for the Flipper.
 
 **Done when:**
 
@@ -561,18 +563,19 @@ These matter for real streaming and are **not fixed**:
 | Check | Result |
 |---|---|
 | C protocol host test, `ufbt` build (SDK 1.5.1, API 88.2) | Pass |
-| Benchmark unit tests (30, desktop target) | Pass |
+| Unit tests on the desktop target: link 11, sample 20, main app screen 31 | Pass |
+| detekt on the new modules and the Tools tab | Pass |
 | detekt on the sample, sample APK build | Pass |
 | Install, both links and reconnecting on a real Flipper and phone | Work |
 | Reconnecting after the fix of the crash in `FBleApiImpl` | Worked 3 of 3 times |
-| Main app debug build with the shared changes | Pass, not run on a phone |
+| Main app debug build, one 31 s stream on the phone | Pass |
 | Tests of the BLE transport changes | None exist |
 
 The existing tests in `transport/ble/impl/src/androidUnitTest` are skipped by Gradle, which now
 expects `androidHostTest`.
 
 **Before a pull request:** the `wip` commit (`ede26792d`) contains `build.log` and local memory limits in
-`gradle.properties`. Remove both, and test the main app on a phone.
+`gradle.properties`. Remove both, and finish the tests of the main app screen.
 
 ## Open questions
 
