@@ -1,8 +1,18 @@
-# Live Sub-GHz RAW streaming over BLE: design
+# Live Sub-GHz RAW streaming over BLE
 
-Status on 2026-12-28: measured on one phone. **Notifications reach 17.0 kB/s for 60 s with the radio on
-and pass the 15 kB/s target.** RPC indications reach 8.7 kB/s and miss it. **Live streaming of received
-samples works without loss for 60 s**, at up to 2,935 samples/s in the busiest second. Speeds marked as calculated are the estimates made before the measurements.
+Status on 2026-12-28, measured with one Flipper and one phone:
+
+- **Live streaming works.** Received samples arrive without loss for 60 s, with up to 2,935 samples in the busiest second.
+- **Notifications reach 17.0 kB/s** for 60 s with the radio on and pass the 15 kB/s target. RPC reaches only 8.7 kB/s.
+- **Not proven:** signals as dense as the busiest known captures (4,700–5,900 samples/s).
+- It is a benchmark, not a feature: no encryption, a fixed frequency and modulation, and no screen in the main app.
+
+| Part | Where | Branch |
+|---|---|---|
+| Flipper app `bt_bench` (a FAP) | `~/git/bt_bench` | `notification-mode` |
+| Android sample app | `components/bridge/connection/sample` in this repository | `benchmark-experiment` |
+
+Neither branch has been pushed. Speeds marked as calculated are the estimates made before the measurements.
 
 ## Goal
 
@@ -67,6 +77,8 @@ while the buffers are full, doesn't retry other errors, and returns **true on fa
 
 ## Benchmark
 
+With RPC a run looks like this. With notifications the messages are the same, but they use the FAP's own profile.
+
 ```
 Android sample app                          Flipper
   start bt_bench.fap with "RPC"    ──────▶  main thread: GUI, commands
@@ -78,12 +90,18 @@ Android sample app                          Flipper
 
 ### Flipper app (`~/git/bt_bench`, separate repository)
 
+A separate external app written from scratch. It runs on unmodified firmware and uses only functions available
+to apps: the CC1101 driver, `SubGhzWorker`, the Bluetooth service and RPC.
+
+- `bt_bench.c`: main loop, screen, radio, Replay, Live and the streamer thread.
+- `bench_profile.c`: the notification profile. `bench_profile_send()` blocks while the radio buffers are full.
+- `bench_protocol.c`: the wire format without firmware dependencies, tested on the PC by `tests/protocol_test.c`.
+
 Installed at `/ext/apps/Bluetooth/bt_bench.fap`. Three sources of data:
 
 - **Pattern:** generated data, as fast as possible. Measures the maximum speed.
 - **Replay:** `/ext/apps_data/bt_bench/replay.sub`, packed as varints and sent in real time, looped
   until Stop. `max lag` shows how far sending fell behind the signal.
-
 - **Live:** samples received by the radio, only with notifications. See Live mode.
 
 **Radio RX** optionally keeps the internal CC1101 receiving (433.92 MHz, OOK 650 kHz) as extra load.
@@ -91,8 +109,9 @@ Outside the Live mode those samples are counted, not sent.
 
 Threading rules:
 
-- The streamer runs at **low priority**. All RPC senders share one mutex, so a higher priority could
-  starve RPC replies and leave Stop stuck behind our own data.
+- BLE event and radio callbacks must never block. Only the streamer thread sends data.
+- With RPC the streamer runs at **low priority**. All RPC senders share one mutex, so a higher priority could
+  starve RPC replies and leave Stop stuck behind our own data. With notifications it has normal priority.
 - When the session closes, the main thread joins the streamer **before** clearing the RPC callback.
   That keeps the session alive while the streamer may still use it.
 
@@ -104,7 +123,9 @@ ends RPC and drops the connection. The phone then connects to the new profile:
 - Name `Bench <flipper name>`, its own MAC address, **no pairing and no encryption** (test data only).
 - Service `b5be0001-7c1e-4b1a-9f3d-5a1c0de0b5b5`; Data `b5be0002-…` (notify, up to 243 B);
   Command `b5be0003-…` (write with response).
-- The FAP restores the normal profile on every exit: Back, phone disconnect, or no phone within 60 s.
+- The FAP restores the normal profile on every exit: Back, phone disconnect, or no phone within 60 s. It has to
+  stop the streamer and restore the profile **before** it returns, because the profile code lives in the app.
+  Otherwise the Flipper may need a restart.
 - Android uses `BluetoothGatt` directly, because the Nordic library keeps only 10 packets.
 - The phone reconnects to the normal profile after the runs; measured at 5–6 s.
 
@@ -118,13 +139,7 @@ ends RPC and drops the connection. The phone then connects to the new profile:
   overrun is dropped too, because the worker may have merged durations from both sides of the overrun into it.
 - The phone keeps the packets and decodes them after the run. It compares the count and CRC32 with End, and
   saves a RAW `.sub` file to `files/bench_captures/` of the sample app. That format can't mark gaps.
-- A 60 s run **passes** without missing packets, gaps, dropped samples and overruns, and if count and CRC32 match.
 - Data isn't encrypted, so anyone nearby can read the received signals during a run.
-
-### Installation
-
-The sample app bundles `bt_bench.fap` (`composeResources/files/`) and installs it over RPC when the MD5 on
-the Flipper differs. After changing the FAP, copy it there and rebuild the app.
 
 ### Wire format, version 3
 
@@ -150,47 +165,123 @@ fixtures of `BenchProtocolTest.kt`; update both together.
 
 ### Android side
 
-The benchmark is a screen of the connection sample app, not of the main app.
+The benchmark is a new screen of the connection sample app, which the official repository already had for testing the
+connection. It is a separate app (`com.flipperdevices.bridge.connection`), so it can be installed next to the main one
+(`com.flipperdevices.app`) and the main app doesn't contain the benchmark.
 
 - `FSerialLinkApi` (`transport/common/api`) requests BALANCED or HIGH priority and reads the MTU and PHY.
   Only the BLE transport implements it; `FSpeedFeatureApi.getLinkApi()` exposes it.
 - Nothing requests a priority by default, so normal connections behave as before.
-- `screens/benchmark/` in `sample/shared`: `BenchFlipperClient` (RPC), `BenchProtocol` (parsing),
-  `BenchStats` (measurement), `BenchmarkViewModel` (run flow).
+- `screens/benchmark/` in `sample/shared`:
+  - `BenchmarkComposable`, `BenchmarkViewModel`, `BenchmarkState`: the screen, its options and the verdict.
+  - `BenchRunner`: one run, the same for both links. `BenchFlipperClient`: the RPC link.
+  - `BenchNotifySession`: switches the link and always reconnects. `BenchGattConnection` (`androidMain`): the
+    notification link.
+  - `BenchProtocol`, `BenchStats`: parsing, loss and jitter.
+  - `BenchLiveCapture`, `BenchCaptureStorage`: decoding, checks and the `.sub` file.
+  - `BenchAppInstaller`: installs the bundled FAP over RPC.
 - `PingViewModel` ignores `DataExchange` messages, so the stream doesn't flood its log.
 
 A run: request the priority → start the FAP → wait 3 s for the link to settle → Start → receive →
-Stop → wait for End → wait 0.5 s for late packets → result.
+Stop → wait for End → wait 0.5 s for late packets → result. With notifications the FAP starts first, and the phone
+requests the priority after connecting to its profile.
+
+Changes to code shared with the main app, which **hasn't been built with them**:
+
+- `FSerialLinkApi`, described above.
+- `BleDeviceConnectionApiImpl` clears the cache and repeats service discovery when the list of services is empty.
+  This has never been triggered on a phone.
+- `FBleApiImpl` reported the connection from its constructor, before the fields of `FBleApiWithSerial` were set.
+  Another thread could use it too early, which crashed the sample app with a `NullPointerException` after a
+  reconnect. It now starts to listen after construction. `dev` still has this bug; the fix is commit `a07c94c72`.
 
 ### What is measured
 
 | Value | Definition |
 |---|---|
-| Speed | Bytes of `DataExchange` payload between the first and last packet, excluding the first packet |
+| Speed | Bytes of messages, headers included, between the first and last packet, excluding the first packet |
 | Missing | Packets the Flipper reports in End, minus the unique valid ones received |
 | Corrupted | CRC mismatch; also counted as missing |
 | Reordered, duplicated | From sequence numbers; they don't fail a run |
 | Jitter | Median and p99 of delivery delay above the fastest packet; not absolute latency |
 
 A run **fails** if End never arrives, its status isn't OK, or packets are missing or corrupted.
-Otherwise only 60 s Pattern runs get a verdict, and they **pass** at 15,000 B/s or more.
+A Live run also fails with any gap, dropped sample or overrun, or if the count or CRC32 doesn't match.
+Otherwise only 60 s runs get a verdict: Pattern **passes** at 15,000 B/s or more, and Live passes at any speed,
+because the signal defines it. Replay gets no verdict.
 
-## Test plan
+## Build, test and install
 
-| # | Mode | Priority | Payload | Time | Radio |
-|---|---|---|---|---|---|
-| 1 | Pattern | As is | All | 10 s | Off |
-| 2 | Pattern | HIGH | All | 10 s | Off |
-| 3 | Pattern | HIGH | 400 B | 60 s | Off |
-| 4 | Pattern | HIGH | 400 B | 60 s | On |
-| 5 | Replay | HIGH | 400 B | 60 s | On |
+### Flipper app
 
-Run 1 comes first: after HIGH has been requested, "As is" keeps it until reconnecting.
+```sh
+cd ~/git/bt_bench
+(cd tests && gcc -Wall -Wextra -Werror -I.. protocol_test.c ../bench_protocol.c -o protocol_test && ./protocol_test)
+ufbt
+cp dist/bt_bench.fap ~/git/Flipper-Android-App/components/bridge/connection/sample/shared/src/commonMain/composeResources/files/
+```
 
-Android has no public API for the connection interval. Read it from the Flipper log
-(`ufbt cli`, then `log info`), line `Connection parameters: Connection Interval`.
+Then rebuild the Android app, because it carries the FAP. **Install bt_bench** on its screen uploads it over RPC when
+the MD5 on the Flipper differs. After a change of `BENCH_VERSION` both sides have to be updated.
 
-### Results
+The FAP is built for firmware 1.5.1. `~/git/flipperzero-firmware` contains newer dev code, so use
+`git show 1.5.1:<path>` there to see what really runs.
+
+### Android app
+
+The laptop has 5 GB of RAM, and an uncapped Gradle build has already crashed the session. Use these limits and never
+run two builds at once. Don't add `--max-workers`: it has deadlocked the build.
+
+```sh
+cd ~/git/Flipper-Android-App && export JAVA_HOME=~/android-studio/jbr
+M=:components:bridge:connection:sample
+systemd-run --user --scope -q --unit=flipper-build -p MemoryMax=2700M -p MemorySwapMax=1500M nice -n 10 \
+  ./gradlew "-Dorg.gradle.jvmargs=-Xmx1800m -XX:MaxMetaspaceSize=700m -XX:+UseSerialGC -Dfile.encoding=UTF-8" \
+  -Pkotlin.compiler.execution.strategy=in-process --continue \
+  $M:shared:detekt $M:shared:desktopTest $M:android:assembleDebug
+systemctl --user stop flipper-build.scope   # stops the Gradle daemon and frees its memory
+```
+
+It takes 1–2 minutes. After changes of the BLE transport add
+`:components:bridge:connection:transport:ble:impl:detekt`.
+
+Installing restarts the app, so don't do it during a run:
+
+```sh
+export PATH=$PATH:~/Android/Sdk/platform-tools
+adb install -r components/bridge/connection/sample/android/build/outputs/apk/debug/android-debug.apk
+```
+
+### A run and its results
+
+1. Close `bt_bench` on the Flipper (Back), otherwise the Notify link can't start.
+2. Connect in the sample app, open the benchmark and tap **Install bt_bench** if it is enabled.
+3. For Live choose Notify, 243 B, HIGH and Live. Radio RX is then always on.
+
+```sh
+adb logcat -d -v time | grep -E "Benchmark result|Benchmark failed|BenchNotify|BenchGatt|onConnectionUpdated"
+adb logcat -b crash -d -v time              # after a crash
+adb shell run-as com.flipperdevices.bridge.connection ls files/bench_captures
+adb exec-out run-as com.flipperdevices.bridge.connection cat files/bench_captures/<name>.sub > <name>.sub
+```
+
+Android has no public API for the connection interval, but `onConnectionUpdated` in its log contains it in units of
+1.25 ms. The Flipper log has it too (`ufbt cli`, then `log info`), line `Connection parameters: Connection Interval`.
+
+To measure RPC with the priority "As is", do it first: once requested, HIGH stays until reconnecting.
+
+## Pitfalls
+
+- `subghz_devices_begin()` always returns false for the built-in radio. Ignore the result.
+- `ble_gatt_characteristic_update()` returns true on failure, see Options.
+- A failed allocation crashes the Flipper, so check the largest free block first. The Sub-GHz worker needs 16 kB
+  for its own buffer besides the 16 kB of the live buffer.
+- RPC errors on Android extend `Throwable`, not `Exception`. Catching only `Exception` crashes the app.
+- detekt allows 11 functions per class, 60 lines per function, 120 columns and no magic numbers.
+
+## Results
+
+### Speed
 
 Samsung SM-A236B, Android 14, FAP built for firmware 1.5.1, 1M PHY, MTU 414, Pattern data. No packet was
 missing, corrupted or reordered in any completed run.
@@ -212,7 +303,7 @@ missing, corrupted or reordered in any completed run.
 - **The radio load was light:** 300–400 samples/s and no overruns. The busiest captures need 4,700–5,900.
 - 17.0 kB/s carries about 7,900 samples/s at 2.0 B each, after the packet headers.
 
-### Live results
+### Live
 
 The same phone and Flipper, HIGH priority, 1M PHY, 433.92 MHz OOK 650 kHz. The sources were noise and whatever
 was transmitting nearby. All runs had no missing packets, gaps, dropped samples or overruns, and count and CRC32 matched.
@@ -228,12 +319,17 @@ was transmitting nearby. All runs had no missing packets, gaps, dropped samples 
 - The lowest free heap on the Flipper was 98 kB with all buffers allocated.
 - Two captures contain regular pulse trains. In one of them the timing (0.6 ms pulses, gaps of 0.9 and 1.9 ms, pauses
   of 3.9 ms) fits common weather sensors. Nothing was decoded, and there was no reference recording to compare with.
-- **Not proven:** the 4,700–5,900 samples/s of the busiest captures. That needs a second transmitter.
+- **Not proven:** the 4,700–5,900 samples/s of the busiest captures. That needs a second transmitter. The densest
+  one is `kia_seed_raw.sub` (2.4 s, 4,315/s on average), in
+  `~/git/flipperzero-firmware/applications/debug/unit_tests/resources/unit_tests/subghz/`. Transmit only where allowed.
 
 ### Not tested yet
 
 - Live signals above about 2,900 samples/s, Replay, other phones, longer distance, and runs over 60 s.
-- Pressing Back on the Flipper or turning off the phone's Bluetooth during a run.
+- Behaviour when samples are really lost: no run has filled the buffer or had an overrun. Only the packing and
+  decoding of gaps is covered, by the host and unit tests.
+- Pressing Back on the Flipper or turning off the phone's Bluetooth during a run, and declining the permission prompt.
+- Accuracy of the recorded durations, because there was no reference recording.
 
 ## Known risks in the Android app
 
@@ -246,9 +342,6 @@ These matter for real streaming and are **not fixed**:
 - Incoming data goes through a per-byte queue.
 - `FProtobufMessageCollector` logs a warning for every unsolicited message, which costs time at
   streaming rates.
-
-Fixed: `FBleApiImpl` reported the connection from its constructor, before the fields of `FBleApiWithSerial` were set.
-Another thread could use it too early, which crashed the sample app with a `NullPointerException` after a reconnect.
 
 ## Verification so far
 
@@ -265,11 +358,16 @@ Another thread could use it too early, which crashed the sample app with a `Null
 The existing tests in `transport/ble/impl/src/androidUnitTest` are skipped by Gradle, which now
 expects `androidHostTest`.
 
+**Before a pull request:** the `wip` commit (`ede26792d`) contains `build.log` and local memory limits in
+`gradle.properties`. Remove both, and build the main app.
+
 ## Open questions
 
 - What limits notifications to 17 kB/s, and would the 2M PHY help?
 - How should real streaming be paired and encrypted?
 - How does the streaming app get samples: its own CC1101 receiver, or a hook into the Sub-GHz app?
-- What happens when the link stalls: how much to buffer on the Flipper, and what to drop?
+- Is the live buffer large enough for a dense signal on a bad link? It covers about 0.7 s of the busiest captures;
+  the longest send measured with a full link and HIGH priority blocked for 51 ms, without it 144 ms.
+- Which frequencies and modulations should be selectable?
 - Should the FlipperZeroEmu emulator run protocol regression tests? It should be able to run the FAP and
   RPC over its emulated BLE, but it cannot measure throughput. It needs a small Python client.
