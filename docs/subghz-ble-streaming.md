@@ -5,7 +5,9 @@ Status on 2026-12-28, measured with one Flipper and one phone:
 - **Live streaming works.** Received samples arrive without loss for 60 s, with up to 2,935 samples in the busiest second.
 - **Notifications reach 17.0 kB/s** for 60 s with the radio on and pass the 15 kB/s target. RPC reaches only 8.7 kB/s.
 - **Not proven:** signals as dense as the busiest known captures (4,700–5,900 samples/s).
-- It is a benchmark, not a feature: no encryption, a fixed frequency and modulation, and no screen in the main app.
+- So far it is a benchmark in the sample app: no encryption, and a fixed frequency and modulation.
+- **Next:** a screen in the main app that receives and validates the stream. Designed, not built, see
+  [Main app screen](#main-app-screen-first-iteration).
 
 | Part | Where | Branch |
 |---|---|---|
@@ -21,6 +23,8 @@ Stream Sub-GHz RAW samples from a Flipper Zero to the Android app live, over Blu
 1. **Analysis** of the BLE path in the app and the firmware. Done.
 2. **Benchmark** of real Flipper → phone throughput. Done for one phone, see Results.
 3. **Streaming** of real samples over notifications. Works in the benchmark, see Live mode.
+4. **Screen in the main app** that receives and validates the stream. Designed, not built.
+5. **Decoding** and interpretation of the signals. Not designed.
 
 ## Required throughput
 
@@ -186,7 +190,7 @@ A run: request the priority → start the FAP → wait 3 s for the link to settl
 Stop → wait for End → wait 0.5 s for late packets → result. With notifications the FAP starts first, and the phone
 requests the priority after connecting to its profile.
 
-Changes to code shared with the main app, which **hasn't been built with them**:
+Changes to code shared with the main app. It builds with them, but **hasn't been run with them**:
 
 - `FSerialLinkApi`, described above.
 - `BleDeviceConnectionApiImpl` clears the cache and repeats service discovery when the list of services is empty.
@@ -331,6 +335,160 @@ was transmitting nearby. All runs had no missing packets, gaps, dropped samples 
 - Pressing Back on the Flipper or turning off the phone's Bluetooth during a run, and declining the permission prompt.
 - Accuracy of the recorded durations, because there was no reference recording.
 
+## Main app screen, first iteration
+
+**Status: the design is agreed, nothing is built.**
+
+### Scope
+
+The user opens a screen, taps Start and sees whether the samples from the Flipper arrive complete, until Stop.
+
+- **Included:** installing and starting the FAP, receiving, continuous validation, live counters, a final verdict,
+  and restoring the normal connection.
+- **Not included:** decoding, signal plots, saving `.sub` files, choosing the frequency or modulation, streaming in the
+  background, and encryption.
+
+The Flipper side stays as it is: the same `bt_bench` FAP in the Live mode, protocol version 3, 243 B, HIGH priority.
+
+### What differs from the benchmark
+
+| | Benchmark | Main app screen |
+|---|---|---|
+| Length | 10 or 60 s | Until Stop |
+| Validation | After the run, all packets kept in memory | Packet by packet, constant memory |
+| Reconnecting | Done by `BenchNotifySession` | Done by `FConnectionService` |
+| Options | Link, payload, priority, data | None |
+
+### Screen
+
+- **Place:** a new card in the **Tools** tab, next to the MIFARE Classic and infrared remote cards.
+- **Visibility:** only with **Experimental functions** enabled in the settings (`enabled_experimental_functions`),
+  because the stream isn't encrypted yet.
+
+```
+┌──────────────────────────────┐
+│ ←  Sub-GHz live stream       │
+├──────────────────────────────┤
+│ Receiving        433.92 MHz  │
+│ 00:01:12                     │
+│                              │
+│ ✓ No loss                    │
+│ Samples       38,210         │
+│ Rate          530 /s         │
+│ Data          1.1 kB/s       │
+│ Lost on Flipper      0       │
+│ Lost over Bluetooth  0       │
+│                              │
+│ Not encrypted. Other Flipper │
+│ features are paused.         │
+│          [ Stop ]            │
+└──────────────────────────────┘
+```
+
+States: Not connected → Ready → Preparing (install, start, switch the link) → Receiving → Finishing → Result, or Error
+with a reason and Retry. Counters refresh twice a second, not with every packet.
+
+### The normal connection
+
+The Flipper has one connection, and during the stream it uses the FAP's own profile. RPC is therefore not available:
+synchronization, file manager, emulation and widgets don't work until the stream ends.
+
+`FConnectionService` in the main app reconnects by itself whenever the link drops. The sample app doesn't have this
+service, so `BenchNotifySession` **can't be reused as it is**: both would fight for the connection.
+
+1. Refuse to start while `SynchronizationApi.isSynchronizationRunning()`, and ask the user to wait.
+2. Install the FAP if its MD5 differs, then start it with `NOTIFY`. If the Flipper refuses, the link stays as it is.
+3. Call `FConnectionService.disconnect(force = true)`, which stops the automatic reconnecting. It only queues the
+   request, so wait until the orchestrator reports Disconnected.
+4. Connect to `Bench <name>`, subscribe and send Start.
+5. At the end, in any case: Stop, wait for End, close the link, wait 3 s for the normal profile and call
+   `forceReconnect()`.
+
+- Step 5 must not be cancelled with the screen, so it runs in an application scope. Otherwise the user could be left
+  without a connection until they tap Connect.
+- If the user taps **Connect** on the Device tab during the stream, the orchestrator leaves Disconnected. The stream
+  then ends, so that the two connections don't compete.
+- If the app is killed, the link drops and the FAP restores the normal profile. The forced disconnect is kept only in
+  memory, so the app connects normally after a restart.
+- Leaving the screen or moving the app to the background stops the stream. The display stays on while receiving.
+
+### Validation
+
+Every packet is checked on arrival, outside the GATT callback, and then dropped:
+
+| Check | Finds | Counted as |
+|---|---|---|
+| CRC32 of the packet | Damaged data | Lost over Bluetooth |
+| Sequence number | Missing packets | Lost over Bluetooth |
+| Sample index jumps, sequence doesn't | Full buffer or an overrun | Lost on the Flipper |
+| Body is an index and whole varints | Errors in the format | Error, ends the stream |
+
+- If both the sequence and the index jump, the lost samples count as lost over Bluetooth. The real cause can't be told.
+- A repeated or late packet can't be added to the running CRC32 any more. It counts as an error. The benchmark has never
+  received one over notifications.
+- The CRC32 of all samples and their count are calculated continuously and compared with End. After a loss over Bluetooth
+  they can't match, so the result then shows only the loss.
+- Overruns are known only from End. Until then they show as samples lost on the Flipper.
+- No packet for 5 s shows "No data". It isn't an error, because the protocol can't tell silence from a stalled Flipper;
+  a lost link is reported by Android.
+
+**Verdict:** *Complete* if End arrived with status OK, nothing was lost, there were no overruns, and count and CRC32 match.
+*Incomplete* if anything was lost, with the numbers. *Unknown* if End never arrived.
+
+### Modules
+
+The main app must not depend on the sample app, and two copies of the protocol would drift apart. The shared part therefore
+moves out of the sample into its own module, together with its tests:
+
+| Module | Content |
+|---|---|
+| `components/subghzstream/link` | Protocol, GATT link, FAP with its installer and start. From the benchmark, used by both apps |
+| `components/subghzstream/api` | `SubGhzStreamDecomposeComponent` and its factory |
+| `components/subghzstream/impl` | Screen, view model, `StreamSession` (link switching), `StreamValidator` |
+
+- Wiring: `settings.gradle.kts`, `instances/android/app/build.gradle.kts`, and in `toolstab/impl` a new
+  `ToolsNavigationConfig`, a child of `ToolsDecomposeComponentImpl` and the card in `ComposableHub`.
+  `MfKey32DecomposeComponent` is the pattern to follow.
+- `StreamValidator` has no Android dependencies, so it is tested with the fixtures of the C host test.
+- Bluetooth permissions are already in the manifest. The screen still has to check that they are granted.
+
+### Steps
+
+1. **Done:** the main app builds on the laptop with the memory limits from [Android app](#android-app), using the task
+   `:instances:android:app:assembleDebug`. It took 3 minutes with most tasks already cached; a clean build takes longer.
+2. Move the shared part into `subghzstream/link`. The sample app has to pass its tests and one Live run as before.
+3. `StreamValidator` with tests: complete stream, lost packet, gap on the Flipper, damaged and repeated packet, missing End.
+4. `StreamSession` with `FConnectionService`, tested with fakes: every exit ends with `forceReconnect()`.
+5. The screen, the card in Tools and the setting.
+6. Tests on the phone.
+
+**Done when:**
+
+- A 10 minute stream is *Complete* and memory use doesn't grow. Runs over 60 s haven't been tested so far.
+- The normal connection returns, and synchronization works, after each of: Stop, leaving the screen, sending the app to the
+  background, Back on the Flipper, and Bluetooth turned off and on.
+- With experimental functions disabled, the app behaves as before.
+
+### Limits and risks
+
+- **Not encrypted:** anyone nearby can read the received signals, or connect to the Flipper before the phone does. Needs a
+  solution before the screen leaves the experimental functions. The firmware offers pairing to custom profiles, but this
+  hasn't been tried.
+- **Firmware versions:** the bundled FAP is built for API 88.2 (firmware 1.5.1). Firmware with another major API version
+  refuses it, and the screen has to say so. A wider release needs the FAP from the app catalog or one build per version.
+- **Dense signals** above about 2,900 samples/s are unproven, see Results.
+- **Installing over the official app:** a local build has the same ID (`com.flipperdevices.app`) but another signature, so
+  Android refuses it while the official app is installed. Uninstalling that one deletes its data on the phone. The
+  test phone doesn't have it.
+- **One app at a time:** the sample app and the main app would compete for the same Flipper. Close one of them.
+
+### Decisions (2026-12-28)
+
+- The screen goes to the **Tools** tab.
+- The first iteration may be **unencrypted**, behind Experimental functions and with a note on the screen.
+- Test builds **keep the ID** `com.flipperdevices.app`, because the official app isn't installed on the test phone.
+- `bt_bench` is reused. A dedicated FAP makes sense later, with encryption and selectable frequency.
+
 ## Known risks in the Android app
 
 These matter for real streaming and are **not fixed**:
@@ -352,19 +510,19 @@ These matter for real streaming and are **not fixed**:
 | detekt on the sample, sample APK build | Pass |
 | Install, both links and reconnecting on a real Flipper and phone | Work |
 | Reconnecting after the fix of the crash in `FBleApiImpl` | Worked 3 of 3 times |
-| Main app build | Not run |
+| Main app debug build with the shared changes | Pass, not run on a phone |
 | Tests of the BLE transport changes | None exist |
 
 The existing tests in `transport/ble/impl/src/androidUnitTest` are skipped by Gradle, which now
 expects `androidHostTest`.
 
 **Before a pull request:** the `wip` commit (`ede26792d`) contains `build.log` and local memory limits in
-`gradle.properties`. Remove both, and build the main app.
+`gradle.properties`. Remove both, and test the main app on a phone.
 
 ## Open questions
 
 - What limits notifications to 17 kB/s, and would the 2M PHY help?
-- How should real streaming be paired and encrypted?
+- How should streaming be paired and encrypted? Required before the main app screen stops being experimental.
 - How does the streaming app get samples: its own CC1101 receiver, or a hook into the Sub-GHz app?
 - Is the live buffer large enough for a dense signal on a bad link? It covers about 0.7 s of the busiest captures;
   the longest send measured with a full link and HIGH priority blocked for 51 ms, without it 144 ms.
