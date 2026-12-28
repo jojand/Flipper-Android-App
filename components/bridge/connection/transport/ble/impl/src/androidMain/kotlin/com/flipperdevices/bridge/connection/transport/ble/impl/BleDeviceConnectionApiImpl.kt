@@ -78,7 +78,7 @@ class BleDeviceConnectionApiImpl(
                 client = device,
                 statusListener = listener,
                 metaInfoGattMap = config.metaInfoGattMap
-            )
+            ).also { it.listenConnectionState() }
         } else {
             bleApiWithSerialFactory.build(
                 deviceScope = scope,

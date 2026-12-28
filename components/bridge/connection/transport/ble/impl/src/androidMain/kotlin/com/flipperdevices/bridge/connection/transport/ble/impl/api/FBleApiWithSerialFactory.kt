@@ -47,6 +47,6 @@ class FBleApiWithSerialFactory @Inject constructor(
             serialDeviceApi = serialDeviceApi,
             serialRestartApi = restartApi,
             serialLinkApi = FSerialLinkApiImpl(client)
-        )
+        ).also { it.listenConnectionState() }
     }
 }

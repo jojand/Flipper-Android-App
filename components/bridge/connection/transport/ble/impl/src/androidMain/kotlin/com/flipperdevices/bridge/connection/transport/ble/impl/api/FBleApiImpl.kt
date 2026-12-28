@@ -35,7 +35,11 @@ open class FBleApiImpl(
     override val TAG = "FBleApi"
     private val isForceDisconnected = AtomicBoolean(false)
 
-    init {
+    /**
+     * Must be called once, right after construction. It can't be done in the constructor: listener
+     * receives this object on another thread, where fields of a subclass may be not initialized yet.
+     */
+    internal fun listenConnectionState() {
         info { "Init ble api listener" }
         client.connectionStateWithStatus
             .filterNotNull()
