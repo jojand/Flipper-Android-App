@@ -1,4 +1,4 @@
-package com.flipperdevices.bridge.connection.screens.benchmark
+package com.flipperdevices.subghzstream.link
 
 import com.flipperdevices.bridge.connection.config.api.model.FDeviceBaseModel
 import com.flipperdevices.bridge.connection.config.api.model.FDeviceFlipperZeroBleModel

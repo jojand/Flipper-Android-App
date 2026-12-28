@@ -1,4 +1,4 @@
-package com.flipperdevices.bridge.connection.screens.benchmark
+package com.flipperdevices.subghzstream.link
 
 import com.flipperdevices.bridge.connection.transport.common.api.serial.FSerialLinkPriority
 import com.flipperdevices.core.di.AppGraph

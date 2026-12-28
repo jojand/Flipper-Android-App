@@ -1,4 +1,4 @@
-package com.flipperdevices.bridge.connection.screens.benchmark
+package com.flipperdevices.subghzstream.link
 
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -20,11 +20,13 @@ class BenchProtocolTest {
         assertArrayEquals(
             "b50103039001983a00003412".hexToBytes(),
             BenchProtocol.encodeStart(
-                runId = 0x1234,
-                payloadSize = 400,
-                rate = 15000,
-                radio = true,
-                source = BenchDataSource.REPLAY
+                BenchStart(
+                    runId = 0x1234,
+                    payloadSize = 400,
+                    rate = 15000,
+                    radio = true,
+                    source = BenchDataSource.REPLAY
+                )
             )
         )
     }
@@ -84,12 +86,8 @@ class BenchProtocolTest {
 
     @Test
     fun `live start command`() {
-        val config = BenchConfig(
-            linkType = BenchLinkType.NOTIFY,
-            payloadSize = 243,
-            source = BenchDataSource.LIVE
-        )
-        assertArrayEquals("b5010304f300000000003412".hexToBytes(), BenchProtocol.encodeStart(config, 0x1234))
+        val start = BenchStart(runId = 0x1234, payloadSize = 243, source = BenchDataSource.LIVE)
+        assertArrayEquals("b5010304f300000000003412".hexToBytes(), BenchProtocol.encodeStart(start))
     }
 
     @Test

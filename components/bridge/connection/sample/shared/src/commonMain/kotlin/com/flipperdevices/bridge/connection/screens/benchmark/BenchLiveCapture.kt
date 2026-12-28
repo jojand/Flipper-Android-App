@@ -1,21 +1,12 @@
 package com.flipperdevices.bridge.connection.screens.benchmark
 
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
+import com.flipperdevices.subghzstream.link.BenchLivePacket
+import com.flipperdevices.subghzstream.link.BenchLiveSegment
+import com.flipperdevices.subghzstream.link.BenchMessage
 import java.util.TreeMap
 import java.util.zip.CRC32
 
-private const val INDEX_SIZE = 4
-private const val UINT_MASK = 0xFFFFFFFFL
-private const val VARINT_BITS = 7
-private const val VARINT_MASK = 0x7F
-private const val VARINT_MAX_SHIFT = 28
 private const val US_IN_SECOND = 1_000_000L
-
-/**
- * Samples without any gap between them: positive is a high level, negative is a low one, in microseconds
- */
-class BenchLiveSegment(val firstIndex: Long, val samples: IntArray)
 
 /**
  * @param lostInGaps samples which are missing between the received ones, by their indexes
@@ -50,42 +41,15 @@ class BenchLiveCapture {
         val segments = ArrayList<BenchLiveSegment>()
         var isMalformed = false
         packets.values.forEach { bytes ->
-            val segment = decodePacket(bytes)
+            val segment = BenchLivePacket.decode(bytes)
             if (segment == null) {
                 isMalformed = true
             } else {
-                val offset = BenchProtocol.DATA_HEADER_SIZE + INDEX_SIZE
-                crc.update(bytes, offset, bytes.size - offset)
+                BenchLivePacket.updateCrc(crc, bytes)
                 segments.add(segment)
             }
         }
         return BenchLiveStream(segments, crc.value, isMalformed)
-    }
-
-    private fun decodePacket(bytes: ByteArray): BenchLiveSegment? {
-        val buffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
-        buffer.position(BenchProtocol.DATA_HEADER_SIZE)
-        if (buffer.remaining() <= INDEX_SIZE) return null
-        val firstIndex = buffer.getInt().toLong() and UINT_MASK
-        val samples = IntArray(buffer.remaining())
-        var count = 0
-        while (buffer.hasRemaining()) {
-            val value = buffer.getVarint() ?: return null
-            val duration = (value shr 1).toInt()
-            samples[count++] = if (value and 1L == 1L) duration else -duration
-        }
-        return BenchLiveSegment(firstIndex, samples.copyOf(count))
-    }
-
-    private fun ByteBuffer.getVarint(): Long? {
-        var value = 0L
-        for (shift in 0..VARINT_MAX_SHIFT step VARINT_BITS) {
-            if (!hasRemaining()) return null
-            val byte = get().toInt()
-            value = value or ((byte and VARINT_MASK).toLong() shl shift)
-            if (byte >= 0) return value.takeIf { it <= UINT_MASK }
-        }
-        return null
     }
 }
 

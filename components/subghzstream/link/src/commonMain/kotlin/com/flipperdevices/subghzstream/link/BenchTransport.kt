@@ -1,4 +1,4 @@
-package com.flipperdevices.bridge.connection.screens.benchmark
+package com.flipperdevices.subghzstream.link
 
 import com.flipperdevices.bridge.connection.transport.common.api.serial.FSerialLinkInfo
 import kotlinx.coroutines.flow.Flow
@@ -19,7 +19,7 @@ interface BenchTransport {
 
     suspend fun getLinkInfo(): FSerialLinkInfo?
 
-    suspend fun sendStart(config: BenchConfig, runId: Int)
+    suspend fun sendStart(start: BenchStart)
 
     /**
      * Never throws, because it is a part of the cleanup

@@ -1,5 +1,7 @@
 package com.flipperdevices.bridge.connection.screens.benchmark
 
+import com.flipperdevices.subghzstream.link.BenchMessage
+
 private const val MS_IN_SECOND = 1000L
 private const val MEDIAN = 50
 private const val P99 = 99

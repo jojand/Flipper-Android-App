@@ -1,4 +1,4 @@
-package com.flipperdevices.bridge.connection.screens.benchmark
+package com.flipperdevices.subghzstream.link
 
 import android.bluetooth.BluetoothGatt
 import android.bluetooth.BluetoothGattCallback

@@ -1,4 +1,4 @@
-package com.flipperdevices.bridge.connection.screens.benchmark
+package com.flipperdevices.subghzstream.link
 
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -63,21 +63,33 @@ enum class BenchStatus(val code: Int) {
 }
 
 /**
+ * LIVE sends samples received by the radio of Flipper, so the radio is always on
+ */
+enum class BenchDataSource {
+    PATTERN,
+    REPLAY,
+    LIVE
+}
+
+/**
+ * @param rate limit in bytes per second, 0 means as fast as possible
+ */
+data class BenchStart(
+    val runId: Int,
+    val payloadSize: Int,
+    val source: BenchDataSource,
+    val radio: Boolean = false,
+    val rate: Int = 0
+)
+
+/**
  * Wire format of the bt_bench Flipper application, see bench_protocol.h there
  */
 object BenchProtocol {
     const val DATA_HEADER_SIZE = 16
 
-    fun encodeStart(config: BenchConfig, runId: Int): ByteArray = encodeStart(
-        runId = runId,
-        payloadSize = config.payloadSize,
-        rate = 0,
-        radio = config.radio,
-        source = config.source
-    )
-
-    fun encodeStart(runId: Int, payloadSize: Int, rate: Int, radio: Boolean, source: BenchDataSource): ByteArray {
-        val flags = (if (radio) FLAG_RADIO else 0) or when (source) {
+    fun encodeStart(start: BenchStart): ByteArray {
+        val flags = (if (start.radio) FLAG_RADIO else 0) or when (start.source) {
             BenchDataSource.PATTERN -> 0
             BenchDataSource.REPLAY -> FLAG_REPLAY
             BenchDataSource.LIVE -> FLAG_LIVE
@@ -87,9 +99,9 @@ object BenchProtocol {
             .put(CMD_START)
             .put(VERSION)
             .put(flags.toByte())
-            .putShort(payloadSize.toShort())
-            .putInt(rate)
-            .putShort(runId.toShort())
+            .putShort(start.payloadSize.toShort())
+            .putInt(start.rate)
+            .putShort(start.runId.toShort())
             .array()
     }
 

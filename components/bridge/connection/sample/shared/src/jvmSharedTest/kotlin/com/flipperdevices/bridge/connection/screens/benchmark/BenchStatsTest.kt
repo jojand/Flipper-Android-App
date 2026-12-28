@@ -1,5 +1,6 @@
 package com.flipperdevices.bridge.connection.screens.benchmark
 
+import com.flipperdevices.subghzstream.link.BenchMessage
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

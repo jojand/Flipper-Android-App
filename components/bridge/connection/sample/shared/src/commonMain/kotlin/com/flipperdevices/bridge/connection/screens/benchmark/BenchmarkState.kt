@@ -2,6 +2,11 @@ package com.flipperdevices.bridge.connection.screens.benchmark
 
 import com.flipperdevices.bridge.connection.transport.common.api.serial.FSerialLinkInfo
 import com.flipperdevices.bridge.connection.transport.common.api.serial.FSerialLinkPriority
+import com.flipperdevices.subghzstream.link.BenchAppStatus
+import com.flipperdevices.subghzstream.link.BenchDataSource
+import com.flipperdevices.subghzstream.link.BenchMessage
+import com.flipperdevices.subghzstream.link.BenchStart
+import com.flipperdevices.subghzstream.link.BenchStatus
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.persistentListOf
@@ -41,15 +46,6 @@ enum class BenchLinkType {
 }
 
 /**
- * LIVE sends samples received by the radio of Flipper, so the radio is always on
- */
-enum class BenchDataSource {
-    PATTERN,
-    REPLAY,
-    LIVE
-}
-
-/**
  * @param priority null means that nothing is requested and link stays as it is
  */
 data class BenchConfig(
@@ -62,6 +58,13 @@ data class BenchConfig(
 ) {
     val isRadioOn: Boolean
         get() = radio || source == BenchDataSource.LIVE
+
+    fun toStart(runId: Int) = BenchStart(
+        runId = runId,
+        payloadSize = payloadSize,
+        source = source,
+        radio = radio
+    )
 
     /**
      * Replaces options which are not available on the new link with the closest ones

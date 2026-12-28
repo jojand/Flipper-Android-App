@@ -12,6 +12,11 @@ import com.flipperdevices.core.log.LogTagProvider
 import com.flipperdevices.core.log.error
 import com.flipperdevices.core.log.info
 import com.flipperdevices.core.log.warn
+import com.flipperdevices.subghzstream.link.BenchAppRefusedException
+import com.flipperdevices.subghzstream.link.BenchDeviceName
+import com.flipperdevices.subghzstream.link.BenchNotifyLink
+import com.flipperdevices.subghzstream.link.BenchTransport
+import com.flipperdevices.subghzstream.link.startNotifyBenchApp
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -55,7 +60,7 @@ class BenchNotifySession @Inject constructor(
         var isAppRefused = false
         var isReconnected = true
         try {
-            BenchFlipperClient(rpc).startNotifyApplication()
+            rpc.startNotifyBenchApp()
             onStatus("Disconnecting from the normal profile")
             checkNotNull(withTimeoutOrNull(DISCONNECT_TIMEOUT_MS) { orchestrator.disconnectCurrent() }) {
                 "Can't disconnect from the normal profile"

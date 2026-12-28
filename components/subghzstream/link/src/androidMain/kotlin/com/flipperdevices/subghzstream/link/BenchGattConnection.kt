@@ -1,4 +1,4 @@
-package com.flipperdevices.bridge.connection.screens.benchmark
+package com.flipperdevices.subghzstream.link
 
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothDevice
@@ -99,11 +99,11 @@ internal class BenchGattConnection(
         ).also { info { "Link: $it" } }
     }
 
-    override suspend fun sendStart(config: BenchConfig, runId: Int) {
+    override suspend fun sendStart(start: BenchStart) {
         val maxPayload = callback.mtu - ATT_HEADER_SIZE
-        check(config.payloadSize <= maxPayload) { "Payload doesn't fit MTU ${callback.mtu}" }
-        sendCommand("Start command", BenchProtocol.encodeStart(config, runId))
-        info { "Run $runId is started" }
+        check(start.payloadSize <= maxPayload) { "Payload doesn't fit MTU ${callback.mtu}" }
+        sendCommand("Start command", BenchProtocol.encodeStart(start))
+        info { "Run ${start.runId} is started" }
     }
 
     override suspend fun sendStop() {

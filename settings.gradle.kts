@@ -273,6 +273,9 @@ include(
 
     ":components:toolstab:api",
     ":components:toolstab:impl",
+
+    ":components:subghzstream:link",
+
     ":components:faphub:appcard:api",
     ":components:faphub:appcard:composable",
     ":components:faphub:dao:api",

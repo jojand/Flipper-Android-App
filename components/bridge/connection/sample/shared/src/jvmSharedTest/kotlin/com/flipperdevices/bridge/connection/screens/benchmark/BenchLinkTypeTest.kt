@@ -1,25 +1,16 @@
 package com.flipperdevices.bridge.connection.screens.benchmark
 
-import com.flipperdevices.bridge.connection.config.api.model.FDeviceFlipperZeroBleModel
-import com.flipperdevices.core.preference.pb.FlipperZeroBle
+import com.flipperdevices.subghzstream.link.BenchDataSource
+import com.flipperdevices.subghzstream.link.BenchMessage
+import com.flipperdevices.subghzstream.link.BenchStart
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BenchLinkTypeTest {
     private fun payloadAfterSwitch(from: BenchLinkType, to: BenchLinkType, payloadSize: Int): Int {
         return BenchConfig(linkType = from, payloadSize = payloadSize).withLinkType(to).payloadSize
     }
-
-    private fun flipperName(name: String) = BenchDeviceName.getFlipperName(
-        FDeviceFlipperZeroBleModel(
-            name = name,
-            address = "80:E1:27:00:00:00",
-            hardwareColor = FlipperZeroBle.HardwareColor.WHITE
-        )
-    )
 
     @Test
     fun `payload is replaced with the closest one`() {
@@ -42,28 +33,6 @@ class BenchLinkTypeTest {
     }
 
     @Test
-    fun `only own flipper is matched when name is known`() {
-        assertTrue(BenchDeviceName.isMatched("Bench R3ikw", "R3ikw"))
-        assertFalse(BenchDeviceName.isMatched("Bench Other", "R3ikw"))
-        assertFalse(BenchDeviceName.isMatched("Flipper R3ikw", "R3ikw"))
-        assertFalse(BenchDeviceName.isMatched(null, "R3ikw"))
-    }
-
-    @Test
-    fun `any bench is matched when name is unknown`() {
-        assertTrue(BenchDeviceName.isMatched("Bench R3ikw", null))
-        assertFalse(BenchDeviceName.isMatched("Flipper R3ikw", null))
-        assertFalse(BenchDeviceName.isMatched(null, null))
-    }
-
-    @Test
-    fun `address is not a flipper name`() {
-        assertEquals("R3ikw", flipperName("R3ikw"))
-        assertEquals("R3ikw", flipperName("Flipper R3ikw"))
-        assertNull(flipperName("80:E1:27:00:00:00"))
-    }
-
-    @Test
     fun `bad config fails the run`() {
         val stats = BenchStats().snapshot()
         fun result(status: Int) = BenchResult(
@@ -74,5 +43,11 @@ class BenchLinkTypeTest {
         )
         assertEquals(false, result(status = 3).isPassed)
         assertNull(result(status = 0).isPassed)
+    }
+
+    @Test
+    fun `start command has options of the run`() {
+        val config = BenchConfig(payloadSize = 128, radio = true, source = BenchDataSource.REPLAY)
+        assertEquals(BenchStart(7, 128, BenchDataSource.REPLAY, radio = true), config.toStart(7))
     }
 }

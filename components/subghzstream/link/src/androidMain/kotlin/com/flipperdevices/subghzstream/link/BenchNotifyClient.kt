@@ -1,4 +1,4 @@
-package com.flipperdevices.bridge.connection.screens.benchmark
+package com.flipperdevices.subghzstream.link
 
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothDevice

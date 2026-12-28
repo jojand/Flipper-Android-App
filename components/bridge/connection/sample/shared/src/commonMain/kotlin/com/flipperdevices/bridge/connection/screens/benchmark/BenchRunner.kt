@@ -2,6 +2,10 @@ package com.flipperdevices.bridge.connection.screens.benchmark
 
 import com.flipperdevices.core.log.LogTagProvider
 import com.flipperdevices.core.log.error
+import com.flipperdevices.subghzstream.link.BenchDataSource
+import com.flipperdevices.subghzstream.link.BenchMessage
+import com.flipperdevices.subghzstream.link.BenchProtocol
+import com.flipperdevices.subghzstream.link.BenchTransport
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
@@ -47,7 +51,7 @@ class BenchRunner(
                 launch { showProgress(stats) }
             )
             try {
-                transport.sendStart(config, runId)
+                transport.sendStart(config.toStart(runId))
                 // Flipper finishes earlier only if something went wrong
                 withTimeoutOrNull(config.durationSec * MS_IN_SECOND) { end.await() }
             } finally {

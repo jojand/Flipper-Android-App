@@ -8,6 +8,9 @@ import com.flipperdevices.core.log.LogTagProvider
 import com.flipperdevices.core.log.error
 import com.flipperdevices.core.log.info
 import com.flipperdevices.core.ui.lifecycle.DecomposeViewModel
+import com.flipperdevices.subghzstream.link.BenchAppInstaller
+import com.flipperdevices.subghzstream.link.BenchAppStatus
+import com.flipperdevices.subghzstream.link.BenchTransport
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job

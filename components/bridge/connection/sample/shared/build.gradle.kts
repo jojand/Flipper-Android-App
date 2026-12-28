@@ -70,6 +70,8 @@ commonDependencies {
     api(projects.components.bridge.connection.feature.emulate.api)
     api(projects.components.bridge.connection.feature.emulate.impl)
 
+    api(projects.components.subghzstream.link)
+
     api(projects.components.filemngr.main.api)
     api(projects.components.filemngr.main.impl)
     api(projects.components.filemngr.listing.api)

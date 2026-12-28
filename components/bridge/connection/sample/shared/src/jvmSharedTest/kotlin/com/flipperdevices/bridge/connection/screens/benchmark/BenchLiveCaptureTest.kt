@@ -1,5 +1,9 @@
 package com.flipperdevices.bridge.connection.screens.benchmark
 
+import com.flipperdevices.subghzstream.link.BenchDataSource
+import com.flipperdevices.subghzstream.link.BenchLiveSegment
+import com.flipperdevices.subghzstream.link.BenchMessage
+import com.flipperdevices.subghzstream.link.BenchProtocol
 import okio.Buffer
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
