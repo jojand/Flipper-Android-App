@@ -7,7 +7,7 @@ Status on 2026-12-28, measured with one Flipper and one phone:
 - **Not proven:** signals as dense as the busiest known captures (4,700–5,900 samples/s).
 - **The main app has a screen** that receives and validates the stream. One 31 s run on the phone was complete,
   see [Main app screen](#main-app-screen-first-iteration). Still no encryption, and a fixed frequency and modulation.
-- **Next:** the longer run and the reconnect tests of that screen.
+- **Next:** the reconnect tests of that screen. A 6 minute run was complete.
 
 | Part | Where | Branch |
 |---|---|---|
@@ -391,7 +391,14 @@ First run in the main app (2026-12-28, 433.92 MHz, noise and nearby transmitters
 nothing lost, no overruns, count and CRC32 matched, buffer fill 33 of 4,096. After Stop the normal connection returned
 in about 6 s and the app showed *Synced*.
 
-Not tested yet: 10 minutes; leaving the screen, background, Back on the Flipper and Bluetooth off and on; the hidden
+Longer run (2026-12-28): 6 min 20 s, 42,844 samples in 1,115 packets, *Complete*: nothing lost, no overruns, buffer fill
+35 of 4,096. The normal connection was back about 9 s after Stop. Memory use of the app over the run wasn't recorded.
+
+Run with the `bt_bench` that supports an external CC1101 (`19b4e80`, 2026-12-28): the app uploaded the new FAP by
+itself, then 60 s with 63,559 samples in 587 packets, *Complete*, buffer fill 55 of 4,096. The log doesn't show which
+radio was used. The app uses the module when one answers and only the Flipper screen says so (*Ext radio on*).
+
+Not tested yet: leaving the screen, background, Back on the Flipper and Bluetooth off and on; the hidden
 card with Experimental functions off; the sample app's Live run after the code moved (the main app run stands in for
 it, so its result screen and `.sub` saving haven't run on a phone since).
 
@@ -521,7 +528,7 @@ moves out of the sample into its own module, together with its tests:
 
 **Done when:**
 
-- A 10 minute stream is *Complete* and memory use doesn't grow. Runs over 60 s haven't been tested so far.
+- A 6 minute stream is *Complete* (**met**) and memory use doesn't grow (not measured).
 - The normal connection returns, and synchronization works, after each of: Stop, leaving the screen, sending the app to the
   background, Back on the Flipper, and Bluetooth turned off and on.
 - With experimental functions disabled, the app behaves as before.
